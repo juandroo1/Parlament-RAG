@@ -33,7 +33,7 @@ describe("So funktioniert's", () => {
       "Datenschutz und Grenzen der Demo",
     ]);
     expect(
-      within(dialog).getByText(/Sessionen von Dezember 2023 bis Oktober 2026/),
+      within(dialog).getByText(/Sessionen von Dezember 2019 bis Oktober 2026/),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Massgebend ist immer die Originalstelle/),

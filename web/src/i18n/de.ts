@@ -167,7 +167,7 @@ export const de = {
       },
       {
         title: "Woher die Daten stammen",
-        text: "Amtliches Bulletin (Wortprotokolle) und Curia Vista (Geschäfte), Open Data der Parlamentsdienste der Bundesversammlung. Sessionen von Dezember 2023 bis Oktober 2026, auf Deutsch und Französisch.",
+        text: "Amtliches Bulletin (Wortprotokolle) und Curia Vista (Geschäfte), Open Data der Parlamentsdienste der Bundesversammlung. Sessionen von Dezember 2019 bis Oktober 2026, auf Deutsch und Französisch.",
       },
       {
         title: "Wie eine Antwort entsteht",
@@ -190,7 +190,7 @@ export const de = {
     sourceBefore:
       "Parlamentsdienste der Bundesversammlung, Bern. Open Data über den Webservice",
     sourceAfter:
-      "(Amtliches Bulletin und Curia Vista), Sessionen bis 2. Oktober 2026, heruntergeladen am 12. und 13. November 2026.",
+      "(Amtliches Bulletin und Curia Vista), Sessionen vom 2. Dezember 2019 bis 2. Oktober 2026, heruntergeladen am 12. und 13. November sowie am 3. Dezember 2026.",
     notOfficialLabel: "Keine amtliche Veröffentlichung:",
     notOfficial:
       "ein privates Projekt, nicht von den Parlamentsdiensten. Die Antworten erzeugt ein KI-Modell aus den gefundenen Abschnitten. Massgebend sind die verlinkten Originalstellen auf parlament.ch. Das System gibt wieder, was gesagt wurde, und bewertet keine Personen, Parteien oder Vorlagen.",
