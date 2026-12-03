@@ -8,11 +8,11 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 
 **Demo:** [frag-das-parlament.duckdns.org](https://frag-das-parlament.duckdns.org) (Antworten mit Claude Haiku 5.5, begrenztes Tagesbudget und 10 Fragen pro Stunde)
 
-![Web-UI hell, auf Deutsch: Frage zur Winterstromreserve, Antwort mit Zitat-Marken und der ersten Quelle (Geschäft 24.033)](docs/screenshot.png)
+![Web-UI hell, auf Deutsch: «Was sagte Bundesrat Rösti 2025 zur Winterstromreserve?» mit den erkannten Filtern «Voten von Rösti Albert» und «2025», Antwort mit Zitat-Marken und der ersten Quelle](docs/screenshot.png)
 
 <p>
-  <img src="docs/screenshot-dark.png" alt="Web-UI dunkel, auf Französisch: dieselbe Frage auf Französisch, Antwort mit Quellen" width="62%">
-  <img src="docs/screenshot-mobile.png" alt="Web-UI auf dem Handy: Kopfzeile mit Umschaltern, Suchkarte und Antwort" width="30%">
+  <img src="docs/screenshot-dark.png" alt="Web-UI dunkel, auf Französisch: dieselbe Frage auf Französisch mit den erkannten Filtern, Antwort mit Quellen" width="62%">
+  <img src="docs/screenshot-mobile.png" alt="Web-UI auf dem Handy: Frage zu 2022 mit dem Hinweis, dass die Voten vom 4. Dezember 2023 bis 2. Oktober 2026 reichen, ohne KI-Aufruf" width="30%">
 </p>
 
 *Echte Antworten der öffentlichen Demo (Claude Haiku 5.5), aufgenommen am 18. November 2026.*
