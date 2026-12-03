@@ -64,8 +64,9 @@ def call(engine: Engine, tool: str, arguments: dict[str, Any]) -> CallToolResult
 def ok(engine: Engine, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
     result = call(engine, tool, arguments)
     assert not result.is_error, result.content
-    assert result.structured_content is not None
-    return result.structured_content
+    content: dict[str, Any] | None = result.structured_content
+    assert content is not None
+    return content
 
 
 def error_text(engine: Engine, tool: str, arguments: dict[str, Any]) -> str:

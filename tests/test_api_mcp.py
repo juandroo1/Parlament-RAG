@@ -31,7 +31,7 @@ INITIALIZE = {
 
 
 def settings(**values: Any) -> McpSettings:
-    return McpSettings(_env_file=None, **values)  # type: ignore[call-arg]
+    return McpSettings(_env_file=None, **values)
 
 
 @pytest.fixture
