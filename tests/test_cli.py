@@ -85,7 +85,7 @@ def test_defaults_cover_spec_scope_until_today(calls: list[dict[str, Any]]) -> N
     result = runner.invoke(cli.app, ["ingest"])
 
     assert result.exit_code == 0, result.output
-    assert calls[0]["since"] == dt.date(2023, 12, 1)
+    assert calls[0]["since"] == dt.date(2019, 12, 1)  # 51. Legislatur (Spec 005)
     assert calls[0]["until"] == dt.date.today()
     assert calls[0]["languages"] == frozenset({"de", "fr"})
     assert calls[0]["refresh"] is False

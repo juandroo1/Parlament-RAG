@@ -254,7 +254,7 @@ Beim Start von `app` (und bei jedem `docker compose run --rm app ...`) bringt ei
 
 ```bash
 docker compose run --rm app parlrag ingest --since 2026-09-15 --until 2026-09-15   # ein Sitzungstag
-docker compose run --rm app parlrag ingest                                         # ab 2023-12-01 bis heute
+docker compose run --rm app parlrag ingest                                         # ab 2019-12-01 bis heute
 docker compose run --rm app parlrag ingest --lang fr --refresh                     # nur FR, Cache umgehen
 ```
 
@@ -265,7 +265,7 @@ docker compose run --rm app parlrag stats                    # Umfang, Textläng
 docker compose run --rm app parlrag stats --session-id 5215  # nur eine Session
 ```
 
-Beispiel Herbstsession 2026: 2'427 Voten (1'737 DE, 690 FR) und 853 Geschäfte je Sprache, geladen in 105 Sekunden.
+Beispiel Herbstsession 2026: 2'427 Voten (1'737 DE, 690 FR) und 853 Geschäfte je Sprache, geladen in 105 Sekunden. Die 51. Legislatur (Wintersession 2019 bis Herbstsession 2023, 22 Sessionen inklusive der ausserordentlichen) lädt in 28 Minuten: 32'456 Voten und rund 11'200 Geschäfte je Sprache zusätzlich.
 
 ### Indexieren
 

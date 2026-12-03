@@ -252,3 +252,27 @@ def test_to_row_matches_document_table_columns(pfas_documents: dict[str, Documen
     columns = {column.key for column in sa_inspect(Document).columns} - {"id"}
     assert set(row) == columns
     assert isinstance(row["business_numbers"], list)
+
+
+# --- 51. Legislatur (Spec 005, Task 10.1) ----------------------------------------------
+
+
+def test_speeches_of_the_51st_legislature_keep_todays_group_code() -> None:
+    """Wintersession 2019, Traktandum 47832: Der OData-Dienst liefert für die damalige
+    «Mitte-Fraktion. CVP-EVP-BDP.» dasselbe Kürzel M-E wie heute; das Mapping übernimmt es."""
+    transcripts = [TranscriptRow.model_validate(r) for r in rows("transcript_subject47832_de.json")]
+    subject = SubjectInfo(
+        subject_id=47832,
+        session_id=5101,
+        council="NR",
+        date=dt.date(2019, 12, 4),
+        businesses=(),  # Geschäfte des Traktandums spielen für diese Prüfung keine Rolle
+    )
+    documents = [d for t in transcripts if (d := map_transcript(t, subject)) is not None]
+
+    assert documents
+    assert all(d.date == dt.date(2019, 12, 4) and d.session_id == 5101 for d in documents)
+    gmuer = next(d for d in documents if d.speaker_name == "Gmür Alois")
+    assert gmuer.parl_group == "M-E"
+    historical = {t.parl_group for t in transcripts if t.parl_group}
+    assert historical <= {"V", "S", "M-E", "RL", "G", "GL"}  # keine Kürzel aus früheren Zeiten

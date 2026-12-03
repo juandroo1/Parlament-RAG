@@ -39,7 +39,7 @@ cp .env.example .env                                   # einmalig, Werte eintrag
 docker compose up -d --build                           # ganzer Stack (db, app, web; UI unter http://127.0.0.1:8090, MCP unter http://127.0.0.1:8000/mcp)
 docker compose ps                                      # Status inkl. Healthchecks
 docker compose logs -f app                             # Logs
-docker compose run --rm app parlrag ingest --since 2023-12-01
+docker compose run --rm app parlrag ingest --since 2019-12-01
 docker compose run --rm app parlrag index
 docker compose run --rm app parlrag search "Frage"
 docker compose run --rm app parlrag ask "Frage"

@@ -95,3 +95,32 @@ describe("Filter (US-15)", () => {
     expect(onSubmit).toHaveBeenCalledWith("Frage zur AHV?", { council: "SR" });
   });
 });
+
+describe("Fraktionen der 51. Legislatur (Spec 005)", () => {
+  it("nennt den früheren Namen der Mitte-Fraktion und filtert nach M-E", async () => {
+    const { user, toggle, onSubmit } = setup();
+    await user.type(screen.getByLabelText(/Ihre Frage/), "Frage zur AHV?");
+    await user.click(toggle);
+    const group = screen.getByLabelText(/Fraktion/);
+    expect(
+      screen.getByRole("option", {
+        name: "Mitte-Fraktion (bis 2021: CVP-EVP-BDP)",
+      }),
+    ).toBeInTheDocument();
+    await user.selectOptions(group, "M-E");
+    await user.click(screen.getByRole("button", { name: "Fragen" }));
+    expect(onSubmit).toHaveBeenCalledWith("Frage zur AHV?", {
+      parl_group: "M-E",
+    });
+  });
+
+  it("auf Französisch", () => {
+    setup("fr-CH");
+    expect(
+      screen.getByRole("option", {
+        name: /^Groupe du Centre \(jusqu’en 2021\s:\sPDC-PEV-PBD\)$/,
+        hidden: true,
+      }),
+    ).toBeInTheDocument();
+  });
+});
