@@ -80,7 +80,8 @@ from parlrag.retrieval import (
 from parlrag.retrieval.formatting import format_results, results_json
 from parlrag.stats import CorpusStats, compute_stats
 
-DEFAULT_SINCE = dt.datetime(2023, 12, 1)  # Beginn der 52. Legislatur (spec.md, Abschnitt 5)
+# Wintersession 2019, Beginn der 51. Legislatur (Spec 005, AK-23.1; bis Spec 004: 1.12.2023)
+DEFAULT_SINCE = dt.datetime(2019, 12, 1)
 
 app = typer.Typer(help="Frag das Parlament", no_args_is_help=True, add_completion=False)
 

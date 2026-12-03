@@ -132,7 +132,8 @@ def test_changed_document_is_updated_and_its_chunks_removed(empty_db: Engine) ->
 def test_business_debates_are_merged_across_runs(empty_db: Engine) -> None:
     factory = sessionmaker(empty_db)
     run_ingest(FixtureSource(), factory, PFAS_DAY, PFAS_DAY, BOTH)
-    earlier = dt.date(2026, 3, 10)
+    # Ein Geschäft aus der 51. Legislatur, das 2026 erneut behandelt wird (Spec 005, AK-23.1)
+    earlier = dt.date(2021, 6, 15)
     with Session(empty_db) as db, db.begin():
         for business in db.scalars(select(Document).where(Document.source_type == "business")):
             business.debate_dates = [earlier]
