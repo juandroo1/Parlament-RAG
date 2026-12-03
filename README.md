@@ -41,6 +41,7 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 - **Qualität:** 65 von Hand geprüfte Fragen. Zitiergenauigkeit 0.976, Faithfulness 0.979, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.90 bei nur 0.02 falschen Ablehnungen.
 - **Experimente:** 4 Suchverfahren, 4 Index-Varianten und 4 Sprachmodelle gemessen und entschieden, jeder Lauf mit Git-SHA unter [`evals/results/`](evals/results/).
 - **Oberfläche:** Deutsch und Französisch umschaltbar, heller und dunkler Modus, für Handy und Desktop, mit einem kurzen Bereich «So funktioniert's». Barrierefrei geprüft mit axe; Lighthouse mobil 100/100/100/100 (Performance, Accessibility, Best Practices, SEO).
+- **Für Agenten:** MCP-Server unter `/mcp` mit Suche, Volltext und Geschäften, ohne LLM; genutzt vom Multi-Agent-System Weibel.
 - **Engineering:** Docker Compose mit drei Services (`db`, `app`, `web`), CI mit Lint, Typen, rund 500 Python- und 140 Web-Tests und Smoke-Test des Stacks; Spec-driven Development mit Entscheidungsprotokoll.
 
 ## Architektur
@@ -242,9 +243,9 @@ curl http://127.0.0.1:8000/health # {"status":"ok","database":"ok"}
 docker compose down               # stoppen (Daten bleiben im Volume)
 ```
 
-Die Web-UI läuft danach unter **http://127.0.0.1:8080** (Service `web`: nginx liefert die React-App aus und leitet `/api` an die API weiter). Für Antworten braucht die API im Container einen `ANTHROPIC_API_KEY`; ohne Key zeigt die UI eine klare Meldung. Wer stattdessen das eigene Claude-Abo nutzen will, startet die API lokal mit `LLM_BACKEND=claude-code` (siehe [Zugang zum LLM](#zugang-zum-llm) und [Web-UI (Entwicklung)](#web-ui-entwicklung)).
+Die Web-UI läuft danach unter **http://127.0.0.1:8090** (Service `web`: nginx liefert die React-App aus und leitet `/api` an die API weiter). Für Antworten braucht die API im Container einen `ANTHROPIC_API_KEY`; ohne Key zeigt die UI eine klare Meldung. Wer stattdessen das eigene Claude-Abo nutzen will, startet die API lokal mit `LLM_BACKEND=claude-code` (siehe [Zugang zum LLM](#zugang-zum-llm) und [Web-UI (Entwicklung)](#web-ui-entwicklung)).
 
-Beim Start von `app` (und bei jedem `docker compose run --rm app ...`) bringt ein Entrypoint das Datenbankschema per Alembic auf den neuesten Stand. Die Ports sind nur lokal erreichbar: Web-UI auf `127.0.0.1:8080`, API auf `127.0.0.1:8000`, Datenbank auf `127.0.0.1:5432`. Läuft auf dem Rechner bereits ein anderes Postgres auf Port 5432, in `.env` z. B. `POSTGRES_PORT=5433` setzen.
+Beim Start von `app` (und bei jedem `docker compose run --rm app ...`) bringt ein Entrypoint das Datenbankschema per Alembic auf den neuesten Stand. Die Ports sind nur lokal erreichbar: Web-UI auf `127.0.0.1:8090` (nicht 8080, damit [Perron](https://github.com/juandroo1/perron) daneben laufen kann), API und MCP-Server auf `127.0.0.1:8000`, Datenbank auf `127.0.0.1:5432`. Läuft auf dem Rechner bereits ein anderes Postgres auf Port 5432, in `.env` z. B. `POSTGRES_PORT=5433` setzen.
 
 ### Daten laden
 
@@ -331,9 +332,25 @@ Die Antwort enthält `answer` mit den Belegen [n], `sources` (pro Nummer Dokumen
 
 `GET /speakers` liefert alle Personen mit Voten (Name, jüngste Fraktion, Kanton und Rat, `federal_council`, Zahl der Voten), alphabetisch und mit `Cache-Control: max-age=600`. Der Name ist der Wert für den Filter `speaker` (`"filters": {"speaker": "Funiciello Tamara"}`).
 
+### MCP-Server
+
+Für Agenten bietet der Service `app` einen [MCP-Server](https://modelcontextprotocol.io) unter **http://127.0.0.1:8000/mcp** (Streamable HTTP). Alle Tools lesen nur und rufen kein LLM auf; sie liefern Quellen im Wortlaut statt fertiger Antworten. Genutzt wird er vom Multi-Agent-System Weibel, das daraus Briefings für Termine im Bundeshaus erstellt.
+
+| Tool | Zweck |
+|---|---|
+| `search_debates` | Suche wie `parlrag search --no-detect`: `query` und die Filter `council`, `date_from`, `date_to`, `parl_group`, `speaker`, `limit` (1–30). Treffer mit Dokument-ID, Sprache, Redner, Fraktion, Rat, Datum, Geschäftsnummern, Ausschnitt und Link; dazu der abgedeckte Zeitraum und `out_of_range`. |
+| `get_document` | Volltext und Metadaten zu einer Dokument-ID (`transcript:<id>` oder `business:<id>`), wahlweise in `de` oder `fr`. |
+| `get_business` | Geschäft zu einer Nummer wie `25.3906`: Titel, Text, Debattendaten und Räte, dazu alle Voten zum Geschäft (ohne Text, je Votum eine Sprache). |
+
+```bash
+npx @modelcontextprotocol/inspector     # Transport "Streamable HTTP", URL http://127.0.0.1:8000/mcp
+```
+
+Aus einem anderen Container ist der Server über `http://host.docker.internal:8000/mcp` erreichbar. Zum Schutz vor DNS-Rebinding nimmt er nur die Hosts aus `MCP_ALLOWED_HOSTS` an (Standard: `127.0.0.1`, `localhost`, `[::1]` und `host.docker.internal`, jeweils mit beliebigem Port). `MCP_ENABLED=false` schaltet ihn ab; in der öffentlichen Demo ist er aus. Spec und Entscheide: [`specs/004-mcp-server/`](specs/004-mcp-server/spec.md).
+
 ### Web-UI
 
-Die Oberfläche (http://127.0.0.1:8080) zeigt Frage mit Beispielen, aufklappbare Filter (Person, Rat, Fraktion, Zeitraum), die Antwort mit klickbaren Zitat-Marken und die Quellen mit Redner, Rat, Datum, Geschäftsnummer, Ausschnitt und Link auf parlament.ch, dazu Datenquelle und Lizenz.
+Die Oberfläche (http://127.0.0.1:8090) zeigt Frage mit Beispielen, aufklappbare Filter (Person, Rat, Fraktion, Zeitraum), die Antwort mit klickbaren Zitat-Marken und die Quellen mit Redner, Rat, Datum, Geschäftsnummer, Ausschnitt und Link auf parlament.ch, dazu Datenquelle und Lizenz.
 
 - **Kopfzeile:** Logo, Knopf «So funktioniert's» (Datenquelle, Vorgehen, Grenzen, Datenschutz), Umschalter DE/FR und Darstellung (Hell, Dunkel, wie System). Beide Einstellungen bleiben im Browser gespeichert; ohne Wahl gelten Sprache und Farbschema des Systems.
 - **Person und Zeitraum:** Was aus der Frage erkannt wurde, steht über der Antwort («Gesucht in: Voten von Rösti Albert · 2025») und lässt sich mit einem Klick entfernen; dann fragt die Seite ohne Erkennung neu. Bei einem mehrdeutigen Namen bietet sie die Personen zur Auswahl an. Liegt der Zeitraum ausserhalb der Daten, nennt sie den abgedeckten Zeitraum. Das Feld «Person» in den Filtern schlägt beim Tippen Personen mit Voten vor (per Tastatur bedienbar, Akzente egal).
@@ -422,7 +439,7 @@ npm run build        # Typprüfung und Build nach web/dist
 
 Die Web-Tests prüfen neben den Funktionen auch Barrierefreiheit (axe in allen Zuständen, auf Deutsch und Französisch), die Kontraste der Farb-Tokens, die Tastaturreihenfolge und dass beide Wörterbücher dieselben Texte haben. Logo und Icons entstehen aus den Originalen in [`docs/design/`](docs/design/README.md).
 
-Eine andere API-Adresse setzt `API_TARGET`, z. B. `API_TARGET=http://127.0.0.1:8011 npm run dev`. Im Container liefert der Service `web` die gebaute App über nginx aus (http://127.0.0.1:8080).
+Eine andere API-Adresse setzt `API_TARGET`, z. B. `API_TARGET=http://127.0.0.1:8011 npm run dev`. Im Container liefert der Service `web` die gebaute App über nginx aus (http://127.0.0.1:8090).
 
 **Mit dem eigenen Claude-Abo testen** (nur lokal, ohne API-Key, AK-6.3): Die API läuft dann nicht im Container, sondern lokal und ruft das Modell über die Claude-Code-CLI auf (Haiku 5.5, `LLM_BACKEND=claude-code`). Voraussetzungen wie für die Evals: `uv sync`, `cd web; npm install`, Claude Code angemeldet. Ein Befehl erledigt alles:
 

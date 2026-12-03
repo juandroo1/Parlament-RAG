@@ -3,10 +3,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from parlrag.config import Settings
+from parlrag.config import McpSettings, Settings
 
 ENV_EXAMPLE = Path(__file__).resolve().parents[1] / ".env.example"
-ENV_VARS = [name.upper() for name in Settings.model_fields]
+ENV_VARS = [name.upper() for name in [*Settings.model_fields, *McpSettings.model_fields]]
 
 
 @pytest.fixture(autouse=True)

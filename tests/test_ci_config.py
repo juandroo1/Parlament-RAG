@@ -65,8 +65,10 @@ def test_docker_smoke_test_builds_waits_checks_and_cleans_up(workflow: dict[Any,
     assert "docker compose build" in commands
     assert re.search(r"docker compose up -d --wait\b", joined)
     assert "http://127.0.0.1:8000/health" in joined
-    assert "http://127.0.0.1:8080/" in joined  # Web-UI (Task 5.3)
-    assert "http://127.0.0.1:8080/api/health" in joined  # Proxy auf die API
+    assert "http://127.0.0.1:8090/" in joined  # Web-UI (Task 5.3, lokal 8090 seit Spec 004)
+    assert "http://127.0.0.1:8090/api/health" in joined  # Proxy auf die API
+    assert "http://127.0.0.1:8000/mcp" in joined  # MCP-Server (Spec 004, AK-22.3)
+    assert "tools/list" in joined
     # Produktions-Override der Demo (Task 6.3a) muss gültig sein.
     prod_check = "docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet"
     assert prod_check in joined

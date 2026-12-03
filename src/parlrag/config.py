@@ -101,3 +101,26 @@ class Settings(BaseSettings):
             f"postgresql+psycopg://{user}:{password}@{self.postgres_host}:{self.postgres_port}"
             f"/{self.postgres_db}"
         )
+
+
+DEFAULT_MCP_ALLOWED_HOSTS = "127.0.0.1:*,localhost:*,[::1]:*,host.docker.internal:*"
+
+
+class McpSettings(BaseSettings):
+    """MCP-Server unter `/mcp` (Spec 004). Eigene Klasse mit Standardwerten für alle Felder: Sie
+    wird beim Import der API gelesen, `Settings` verlangt dafür zu viel (Datenbank-Passwort)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    mcp_enabled: bool = True
+    # Erlaubte Host-Header (Schutz vor DNS-Rebinding), durch Kommas getrennt; `:*` = jeder Port.
+    # `host.docker.internal` für Clients in anderen Containern (z. B. Weibel).
+    mcp_allowed_hosts: str = DEFAULT_MCP_ALLOWED_HOSTS
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        return [host.strip() for host in self.mcp_allowed_hosts.split(",") if host.strip()]

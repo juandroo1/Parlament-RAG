@@ -105,10 +105,22 @@ jobs:
           test "$body" = '{"status":"ok","database":"ok"}'
       - name: Check web UI and /api proxy
         run: |
-          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q "<title>Frag das Parlament</title>"
-          body="$(curl --fail --silent --show-error http://127.0.0.1:8080/api/health)"
+          curl --fail --silent --show-error http://127.0.0.1:8090/ | grep -q "<title>Frag das Parlament</title>"
+          body="$(curl --fail --silent --show-error http://127.0.0.1:8090/api/health)"
           echo "$body"
           test "$body" = '{"status":"ok","database":"ok"}'
+      - name: Check MCP server (initialize, tools/list)
+        run: |
+          headers=(-H "Content-Type: application/json" -H "Accept: application/json, text/event-stream")
+          url=http://127.0.0.1:8000/mcp
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          curl --fail --silent --show-error -D mcp-headers.txt "${headers[@]}" -d "$init" "$url" | tee mcp-init.txt
+          grep -q '"name":"frag-das-parlament"' mcp-init.txt
+          session="$(grep -i '^mcp-session-id:' mcp-headers.txt | cut -d' ' -f2 | tr -d '[:space:]')"
+          session_headers=("${headers[@]}" -H "Mcp-Session-Id: $session")
+          curl --fail --silent --show-error "${session_headers[@]}" -d '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$url"
+          curl --fail --silent --show-error "${session_headers[@]}" -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' "$url" | tee mcp-tools.txt
+          for tool in search_debates get_document get_business; do grep -q "\"name\":\"$tool\"" mcp-tools.txt; done
       - name: Show logs on failure
         if: failure()
         run: docker compose logs
