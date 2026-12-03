@@ -1,0 +1,112 @@
+# Plan 005 – Daten ab 2019 und Themen einer Person
+
+Status: Freigegeben · Version 1.0 · gehört zu [spec.md](spec.md)
+
+## 1. Grundsatz
+
+- Mehr Daten ohne neue Architektur: Ingest, Index, Suche und Erkennung (Spec 003) bleiben, wie sie sind. Sie werden nur über einen längeren Zeitraum gefüllt; Katalog und Hinweise «ausserhalb» passen sich von selbst an.
+- Zuerst messen, dann ausliefern: Der erweiterte Korpus geht erst auf die Demo, wenn Evals, Suchzeit und Speicher geprüft sind.
+- Themenliste ohne LLM: Sie ist eine Abfrage auf `documents`, kein Retrieval und kein Prompt. Sie läuft durch dieselbe Pipeline wie `ask`, damit CLI, API und Web-UI gleich antworten (Spec 001, plan.md Abschnitt 1).
+
+## 2. Daten ab 2019
+
+### Ingest
+
+- `parlrag ingest --since 2019-12-02 --until 2023-12-03` lädt die 51. Legislatur (Wintersession 2019 bis Herbstsession 2023) mit dem bestehenden Ablauf: Sessionen, Traktanden, Voten, Geschäfte; Rohdaten-Cache unter `data/raw`, gedrosselte Requests, Upsert (idempotent).
+- Der Standard von `--since` wird `2019-12-01` (heute `2023-12-01`, Beginn der 52. Legislatur), damit ein neuer Ingest den ganzen Korpus abdeckt.
+- Geschäfte: Wie bisher kommen die Geschäfte dazu, die in diesem Zeitraum im Rat behandelt wurden. Geschäfte, die schon im Korpus sind (z. B. 2023 begonnen, 2024 abgeschlossen), bekommen die zusätzlichen Debattendaten (`debate_dates`, `debate_councils`); das Upsert führt sie zusammen. In Task 10.1 geprüft.
+- Messen: Dauer, Zahl der Sessionen, Voten und Geschäfte pro Jahr und Sprache, Fraktionen, Personen (`parlrag stats`).
+
+### Fraktionen der 51. Legislatur
+
+Heute kommen im Korpus nur die Kürzel V, S, M-E, RL, G, GL und FRAKTIONSLOS vor. In der 51. Legislatur hiess die Mitte-Fraktion bis 2021 anders (CVP-EVP-BDP). Vorgehen in Task 10.1:
+
+1. Nach dem Ingest alle Kürzel mit Zeitraum auflisten.
+2. Jedes neue Kürzel bekommt eine eigene Beschriftung auf Deutsch und Französisch (z. B. «Mitte-Fraktion CVP-EVP-BDP (bis 2021)») und eine eigene Option im Fraktionsfilter. Kürzel werden nicht zusammengelegt: Eine Fraktion ist ein eigener Zusammenschluss mit eigenem Zeitraum, und der Filter soll genau das liefern, was in den Daten steht.
+3. Unbekannte Kürzel zeigt die Oberfläche als Kürzel an (wie heute).
+
+### Index
+
+- `parlrag index` bettet nur Dokumente ohne Chunks ein (inkrementell, gleiche Index-Signatur). Erwartet: rund 25 000 Voten und einige tausend Geschäfte, etwa 100 000 Chunks; bei 1.7 Chunks/s auf der CPU rund 16 bis 20 Stunden, lokal über Nacht.
+- Lokal wenig Arbeitsspeicher: Während der Indexierung laufen nur `db` und der Index-Container, nicht `app` und `web`.
+- Messen: Dauer, Chunks, Grösse der Datenbank, Grösse des HNSW-Index, Suchzeit p50/p95 vorher und nachher (Smoke- und Full-Eval ohne Antworten).
+
+## 3. Goldset v4 und Evals
+
+- Baseline (AK-24.1) ist der volle Lauf aus Task 8.6 (`2026-12-03_b01a6c5_full-vector-haiku-low-detect-answers`) auf Korpus v1 (bis 4.12.2023 zurück).
+- Goldset v4 (Task 10.3):
+  - q77 bis q79 (2021/2022) werden beantwortbar: als Fragen zu 2019 bis 2023 mit erwarteten Quellen umgeschrieben oder ersetzt; ihre IDs bleiben stabil, die Änderung steht in den Notizen.
+  - Neue Fragen `ausserhalb` vor dem 2. Dezember 2019 (z. B. 2018, Herbstsession 2019).
+  - Neues Teilset `legislatur-51`: mindestens 10 beantwortbare Fragen zu 2019 bis 2023, Deutsch und Französisch, mit und ohne Person, mit Themen, zu denen auch nach 2023 debattiert wurde (damit der Zeitraum zählt).
+  - AK-24.3: Für jede bestehende beantwortbare Frage ohne Zeitangabe prüft eine Volltext- und Vektorsuche im neuen Zeitraum, ob ältere Voten sie ebenfalls beantworten; Kandidaten kommen in die Review-Datei, Sandro entscheidet.
+  - Die Smoke-Suite bleibt unverändert.
+- Neues Teilset `ohne-thema` (Task 10.4): mindestens 6 Fragen mit Person, ohne Thema, mit und ohne Zeitraum, Deutsch und Französisch, eine mit einer Person ohne Voten im Zeitraum. Neues Feld `expected_topics` (Geschäftsnummern, die in der Liste stehen müssen). Diese Fragen laufen nicht durch das Retrieval; die Antwort-Evals prüfen: Themenliste ja/nein, kein LLM-Aufruf, erwartete Geschäfte enthalten.
+- Läufe: Retrieval `full` nach dem Index, Antworten `full` mit Haiku `low` über das Claude-Abo nach Goldset v4, verglichen mit der Baseline pro Frage (AK-24.1).
+
+## 4. Fragen ohne Thema
+
+Neues Modul `query/topic.py`:
+
+- `has_topic(question, detection) -> bool`: Aus der Frage werden die erkannte Person (Namen und Funktion), die erkannte Zeitangabe, Fragewörter, Verben des Sagens und Funktionswörter (bestehende Listen aus `retrieval/fulltext.py` und `query/person.py`) entfernt. Bleibt kein inhaltliches Wort von mindestens drei Buchstaben, hat die Frage kein Thema. Beispiele: «Was sagte Tamara Funiciello 2025?», «Was hat Bundesrat Rösti in der Herbstsession 2025 gesagt?», «Qu’a dit Céline Amaudruz en 2024 ?» sind ohne Thema; «Was sagte Funiciello 2025 zum Stalking?» hat ein Thema.
+- Ohne Person (weder erkannt noch gesetzt) gibt es keine Themenliste, auch wenn die Frage kein Thema hat (Nicht-Ziel).
+- Ist der Name mehrdeutig, gilt die Auswahl aus Spec 003 (AK-17.3); nach der Auswahl folgt die Themenliste.
+
+## 5. Themenliste
+
+- `query/topics.py`, `list_topics(connection, speaker, filters) -> TopicList`: Voten der Person (`source_type = 'transcript'`, `speaker_name`, Zeitraum und Rat aus den angewandten Filtern), gruppiert nach der ersten Geschäftsnummer des Traktandums (`business_numbers[1]`; heute hat jedes Votum mindestens eine). Pro Thema: Geschäftsnummer, Titel, Räte, erstes und letztes Datum, Zahl der Voten, URL des neuesten Votums. Sortiert nach Zahl der Voten, dann nach dem neuesten Datum (Sandro); höchstens 15, dazu die Gesamtzahl der Themen und Voten.
+- Titel in der Sprache der Frage: aus dem Geschäftstext in dieser Sprache (`source_type = 'business'`), sonst aus dem Votum. Titel von Traktanden mit mehreren Geschäften (z. B. Postulate in einer Gruppe) werden auf das erste Geschäft gekürzt.
+- Keine Voten im Zeitraum (AK-25.6): leere Liste plus erstes und letztes Datum aller Voten der Person im Korpus.
+- Messen: Latenz p95 der Abfrage für häufige Rednerinnen und Redner (Ziel unter 500 ms); bei Bedarf ein Index auf `(speaker_name, date)`, der als Migration dazukommt.
+
+## 6. Pipeline, API und CLI
+
+- `AskPipeline.ask`: nach dem Auflösen der Filter (Spec 003) und vor der Suche: Person gesetzt oder erkannt, Zeitraum nicht ausserhalb, Frage ohne Thema → Themenliste statt Suche und LLM. `AskResult` trägt `topics`.
+- Antworttext für alte Clients: ein Satz in der Sprache der Frage und die Themen als Liste in Textform («Tamara Funiciello sprach 2025 zu 12 Themen. Die häufigsten: …»). `insufficient_context` bleibt `false`, `sources` leer, `usage` ohne Modell.
+- `POST /ask` neu: `answer_type` (`answer` oder `topics`) und `topics` (`{business_number, title, councils, first_date, last_date, votes, url}`, dazu `total_topics`, `total_votes`, `speaker_span` für AK-25.6). Alle neuen Felder optional bzw. mit Standard, alte Clients bleiben gültig.
+- CLI `parlrag ask`: Liste als Tabelle, `--json` mit denselben Feldern.
+
+## 7. Web-UI
+
+- Neue Komponente `TopicList`, im Stil von Variante A (Quellenkarten): Einleitung «Tamara Funiciello sprach 2025 zu diesen Themen:», Liste mit Titel, Geschäftsnummer, Rat, Zeitraum und Zahl der Voten; jedes Thema ist ein Knopf.
+- Klick fragt «Was sagte <Name> zu <Titel>?» mit `speaker` und dem Zeitraum als gesetzten Filtern (wie «Person wählen» in Spec 003).
+- Keine Voten im Zeitraum: Hinweis mit dem Zeitraum der Voten der Person.
+- Texte in `de.ts` und `fr.ts`; axe-Tests; Edge-Prüfung bei 360, 768 und 1440 px; Screenshots früh zeigen.
+- Texte mit dem Zeitraum (AK-23.5): Footer und «So funktioniert's» nennen neu Dezember 2019; das Download-Datum kommt nach dem Ingest dazu.
+
+## 8. Demo und Betrieb
+
+- Vor dem Transfer prüft Sandro auf dem Server `df -h` und `free -h` (Anleitung im Task). Erwartet: Datenbank rund 3.5 GB statt 1.7 GB, Dump komprimiert deutlich kleiner.
+- Transfer wie in Task 6.3b mit `scripts/db_transfer.sh` (Dump lokal, Kopie, Restore auf dem Server); die Demo ist während des Restores kurz nicht verfügbar.
+- Danach von aussen prüfen: Health, Hinweis «ausserhalb» für 2018, Frage zu 2021, Themenliste, Lighthouse.
+
+## 9. Tests
+
+- Ingest: Fixture einer Session der 51. Legislatur (echte OData-Antwort), Mapping neuer Fraktionskürzel, Zusammenführen der Debattendaten eines Geschäfts über beide Legislaturen.
+- `has_topic`: Tabelle mit Beispielsätzen DE/FR (mit und ohne Thema, mit Funktion, mit Zeitangaben, mit Füllwörtern).
+- `list_topics`: DB-Tests (Gruppierung, Sortierung, Begrenzung, Zeitraum, Titel je Sprache, keine Voten).
+- Pipeline: Themenliste ohne Suche und ohne LLM (Aufrufe gezählt); mit Thema wie bisher; mehrdeutiger Name; ausserhalb hat Vorrang.
+- API und CLI: neue Felder, alte Anfragen.
+- Web: `TopicList`, Klick stellt die Frage mit Filtern, Hinweis ohne Voten, axe.
+- Goldset: Schema mit `expected_topics`, Zusammensetzung v4.
+
+## 10. Risiken
+
+| Risiko | Gegenmassnahme |
+|---|---|
+| Indexierung dauert sehr lange oder bricht ab (wenig Arbeitsspeicher) | über Nacht, nur `db` und Index-Container; der Index ist inkrementell und setzt nach einem Abbruch fort |
+| Mehr Daten verwässern die Treffer (ältere Voten zu denselben Themen) | Evals pro Teilset und pro Frage; Erkennung des Zeitraums hilft bei Fragen mit Jahr |
+| Recall sinkt scheinbar, weil ältere Voten ebenfalls passen | AK-24.3: erwartete Quellen prüfen und ergänzen |
+| Server zu klein | `df -h` und `free -h` vor dem Transfer; sonst grössere Disk bei netcup |
+| Fraktionskürzel verwirren | eigene Beschriftung je Kürzel mit Zeitraum |
+| «Ohne Thema» falsch erkannt | Regeln mit vielen Beispielsätzen; bei Zweifel normale Suche (eine Frage mit Thema wird nie zur Themenliste, wenn ein Inhaltswort bleibt) |
+| OData-Dienst belastet | Rohdaten-Cache, Drosselung, Ingest pro Session |
+
+## 11. Entscheidungsprotokoll
+
+| Datum | Entscheid | Begründung |
+|---|---|---|
+| 2026-12-03 | Spec 005 als eigener Ordner; User Stories ab US-23, Tasks als Phase 10 (10.x). | Fortlaufende Nummern wie in Spec 003 und 004. |
+| 2026-12-03 | Themenliste sortiert nach Zahl der Voten, dann nach dem neuesten Datum; höchstens 15 Themen. | Sandro. |
+| 2026-12-03 | Erweiterter Korpus mit lokaler Indexierung über Nacht und Transfer per Dump wie in Task 6.3b; Datenbank etwa doppelt so gross. | Sandro; bewährter Weg, keine Indexierung auf dem Server. |
+| 2026-12-03 | Themen gruppiert nach der ersten Geschäftsnummer des Traktandums, Titel aus dem Geschäftstext in der Sprache der Frage. | Jedes Votum hat mindestens eine Geschäftsnummer; dasselbe Geschäft wird über mehrere Sessionen zusammengefasst. |
+| 2026-12-03 | Fraktionskürzel der 51. Legislatur bleiben eigene Werte mit eigener Beschriftung, keine Zusammenlegung. | Filter und Quellen geben wieder, was in den Daten steht. |
