@@ -41,7 +41,15 @@ def test_scripts_are_utf8_with_bom(name: str) -> None:
 
 def test_dev_api_uses_the_subscription_on_localhost(dev_api: str) -> None:
     assert '$env:LLM_BACKEND = "claude-code"' in dev_api
-    assert "--host 127.0.0.1" in dev_api
+    assert "host='127.0.0.1'" in dev_api
+    assert "0.0.0.0" not in dev_api
+
+
+def test_dev_api_loads_site_packages_with_pth_files(dev_api: str) -> None:
+    """pywin32 (von `mcp` gebraucht) setzt seine Pfade über .pth-Dateien; PYTHONPATH liest sie
+    nicht, site.addsitedir schon (Task 8.6)."""
+    assert "site.addsitedir(" in dev_api
+    assert "$env:PYTHONPATH" not in dev_api
 
 
 def test_dev_up_starts_the_api_through_dev_api(dev_up: str) -> None:

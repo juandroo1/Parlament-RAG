@@ -31,13 +31,21 @@ $env:ANTHROPIC_MODEL = $Model
 $env:ANTHROPIC_EFFORT = $Effort
 
 # Statt `uv run` den Basis-Interpreter aus .venv\pyvenv.cfg mit den Paketen aus .venv: So läuft
-# die API auch, wenn Windows (App Control) .venv\Scripts\python.exe sperrt.
+# die API auch, wenn Windows (App Control) .venv\Scripts\python.exe sperrt. Die Pakete richtet
+# site.addsitedir ein, nicht PYTHONPATH: Nur so werden die .pth-Dateien gelesen, die pywin32 (von
+# `mcp` gebraucht) seine Pfade gibt.
 $venvConfig = Join-Path $root ".venv\pyvenv.cfg"
 if (-not (Test-Path $venvConfig)) { throw "Keine .venv gefunden. Zuerst 'uv sync'." }
 $baseDir = (Get-Content $venvConfig | Where-Object { $_ -match "^home\s*=" }) -replace "^home\s*=\s*", ""
 $python = Join-Path $baseDir.Trim() "python.exe"
-$env:PYTHONPATH = "$root\src;$root\.venv\Lib\site-packages"
 
 Write-Host "API mit Claude-Abo ($Model, $Effort) auf http://127.0.0.1:$Port (Beenden mit Ctrl+C)"
 Set-Location $root
-& $python -m uvicorn parlrag.api.main:app --host 127.0.0.1 --port $Port
+$bootstrap = @"
+import site, sys
+site.addsitedir(r'$root\.venv\Lib\site-packages')
+sys.path.insert(0, r'$root\src')
+import uvicorn
+uvicorn.run('parlrag.api.main:app', host='127.0.0.1', port=$Port)
+"@
+& $python -c $bootstrap

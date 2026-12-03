@@ -10,7 +10,7 @@ Die Quelle der Wahrheit liegt in `specs/`. Jedes Vorhaben hat einen eigenen Ordn
 
 - `specs/001-frag-das-parlament/`: MVP, abgeschlossen. Architektur, Leitplanken und Akzeptanzkriterien gelten weiter.
 - `specs/002-redesign/`: Redesign der Web-UI (Dark Mode, DE/FR, Handy und Desktop), abgeschlossen (Version 1.1 mit Ergänzung Filter).
-- `specs/003-person-und-zeitraum/`: Person und Zeitraum aus der Frage erkennen, Filter «Person», Hinweis ausserhalb des Datenbestands, **aktive Spec** (offen: Task 8.6).
+- `specs/003-person-und-zeitraum/`: Person und Zeitraum aus der Frage erkennen, Filter «Person», Hinweis ausserhalb des Datenbestands, abgeschlossen.
 - `specs/004-mcp-server/`: MCP-Server unter `/mcp` für Agenten (Weibel), Web-UI lokal auf Port 8090; umgesetzt mit Task 9.1.
 
 Ein neues Vorhaben beginnt mit einem neuen Ordner `specs/005-…/` (zuerst `spec.md`, nach Freigabe `plan.md` und `tasks.md`); er wird hier als aktive Spec eingetragen.

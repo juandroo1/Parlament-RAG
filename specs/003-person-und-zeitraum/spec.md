@@ -1,6 +1,6 @@
 # Spec 003 – Person und Zeitraum aus der Frage
 
-Status: Freigegeben · Version 1.0
+Status: Umgesetzt · Version 1.0
 
 Baut auf [Spec 001](../001-frag-das-parlament/spec.md) und [Spec 002](../002-redesign/spec.md) auf. Architektur, Daten, Leitplanken und alle Akzeptanzkriterien gelten weiter. User Stories und Akzeptanzkriterien sind fortlaufend nummeriert (ab US-16), Tasks als Phase 8 (8.x).
 
