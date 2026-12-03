@@ -126,7 +126,8 @@ export const de = {
   parlGroups: {
     V: "SVP-Fraktion",
     S: "Sozialdemokratische Fraktion",
-    "M-E": "Mitte-Fraktion",
+    // Bis 2021 «Die Mitte-Fraktion. CVP-EVP-BDP.»; die Daten führen sie durchgehend als M-E.
+    "M-E": "Mitte-Fraktion (bis 2021: CVP-EVP-BDP)",
     RL: "FDP-Liberale Fraktion",
     G: "Grüne Fraktion",
     GL: "Grünliberale Fraktion",

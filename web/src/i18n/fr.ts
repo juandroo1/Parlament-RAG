@@ -126,7 +126,7 @@ export const fr: Messages = {
   parlGroups: {
     V: "Groupe de l’Union démocratique du centre",
     S: "Groupe socialiste",
-    "M-E": "Groupe du Centre",
+    "M-E": `Groupe du Centre (jusqu’en 2021${NBSP}: PDC-PEV-PBD)`,
     RL: "Groupe libéral-radical",
     G: "Groupe des VERT-E-S",
     GL: "Groupe vert’libéral",
