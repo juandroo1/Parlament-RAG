@@ -10,9 +10,10 @@ Die Quelle der Wahrheit liegt in `specs/`. Jedes Vorhaben hat einen eigenen Ordn
 
 - `specs/001-frag-das-parlament/`: MVP, abgeschlossen. Architektur, Leitplanken und Akzeptanzkriterien gelten weiter.
 - `specs/002-redesign/`: Redesign der Web-UI (Dark Mode, DE/FR, Handy und Desktop), abgeschlossen (Version 1.1 mit Ergänzung Filter).
-- `specs/003-person-und-zeitraum/`: Person und Zeitraum aus der Frage erkennen, Filter «Person», Hinweis ausserhalb des Datenbestands, **aktive Spec**.
+- `specs/003-person-und-zeitraum/`: Person und Zeitraum aus der Frage erkennen, Filter «Person», Hinweis ausserhalb des Datenbestands, **aktive Spec** (offen: Task 8.6).
+- `specs/004-mcp-server/`: MCP-Server unter `/mcp` für Agenten (Weibel), Web-UI lokal auf Port 8090; umgesetzt mit Task 9.1.
 
-Ein neues Vorhaben beginnt mit einem neuen Ordner `specs/004-…/` (zuerst `spec.md`, nach Freigabe `plan.md` und `tasks.md`); er wird hier als aktive Spec eingetragen.
+Ein neues Vorhaben beginnt mit einem neuen Ordner `specs/005-…/` (zuerst `spec.md`, nach Freigabe `plan.md` und `tasks.md`); er wird hier als aktive Spec eingetragen.
 
 Jeder Ordner enthält:
 
@@ -34,7 +35,7 @@ Docker ist die Referenzumgebung. Was dort nicht läuft, gilt als nicht fertig.
 
 ```bash
 cp .env.example .env                                   # einmalig, Werte eintragen
-docker compose up -d --build                           # ganzer Stack (db, app, web; UI unter http://127.0.0.1:8080)
+docker compose up -d --build                           # ganzer Stack (db, app, web; UI unter http://127.0.0.1:8090, MCP unter http://127.0.0.1:8000/mcp)
 docker compose ps                                      # Status inkl. Healthchecks
 docker compose logs -f app                             # Logs
 docker compose run --rm app parlrag ingest --since 2023-12-01
@@ -65,8 +66,8 @@ uv run parlrag eval --suite full                       # alle Evals
 
 - Services in `docker-compose.yml`:
   - `db`: Image `pgvector/pgvector:pg16`, Healthcheck mit `pg_isready`, Volume `pgdata`.
-  - `app`: ein Image für API und CLI. Startet erst, wenn `db` healthy ist (`depends_on` mit `condition: service_healthy`). Führt beim Start `alembic upgrade head` aus und startet danach uvicorn. Healthcheck auf `GET /health`.
-  - `web`: baut die React-App und liefert sie über nginx (Non-Root, Port 8080) aus, `/api` wird an `app` weitergeleitet. Startet erst, wenn `app` healthy ist; Healthcheck auf `/healthz`.
+  - `app`: ein Image für API, MCP-Server (`/mcp`, Spec 004) und CLI. Startet erst, wenn `db` healthy ist (`depends_on` mit `condition: service_healthy`). Führt beim Start `alembic upgrade head` aus und startet danach uvicorn. Healthcheck auf `GET /health`.
+  - `web`: baut die React-App und liefert sie über nginx (Non-Root, Port 8080 im Container, lokal `127.0.0.1:8090`) aus, `/api` wird an `app` weitergeleitet. Startet erst, wenn `app` healthy ist; Healthcheck auf `/healthz`.
 - Dockerfile: Multi-Stage-Build auf `python:3.12-slim` mit uv. `uv sync --frozen --no-dev` im Runtime-Stage, Ausführung als Non-Root-User, ohne Build-Tools im finalen Image.
 - Konfiguration nur über `.env` (`env_file`). Keine Secrets im Image und keine in `docker-compose.yml`.
 - Volumes: `pgdata` für die Datenbank, `hf-cache` für das Embedding-Modell (wird nicht ins Image gebacken), Bind-Mount `./data/raw` für den Rohdaten-Cache.
@@ -99,6 +100,7 @@ src/parlrag/
   query/         Person und Zeitraum aus der Frage erkennen (Spec 003)
   prompts/       Prompts als .md-Dateien
   api/           FastAPI
+  mcp_server/    MCP-Server für Agenten (Spec 004)
   cli.py         Typer-CLI
 evals/
   datasets/      golden.jsonl
@@ -108,6 +110,7 @@ tests/
 specs/001-frag-das-parlament/
 specs/002-redesign/
 specs/003-person-und-zeitraum/
+specs/004-mcp-server/
 web/             React-UI (Phase 5)
 Dockerfile
 docker-compose.yml

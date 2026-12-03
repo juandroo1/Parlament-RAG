@@ -27,6 +27,8 @@ services:
       RATE_LIMIT_PER_HOUR: "10"
       # Caddy setzt X-Forwarded-For auf die echte IP der Besucherin (deploy/Caddyfile).
       TRUST_PROXY_HEADERS: "true"
+      # Kein MCP in der öffentlichen Demo (Spec 004, AK-22.2).
+      MCP_ENABLED: "false"
     volumes: !override
       # Benanntes Volume statt Bind-Mount: kein Rechteproblem mit UID 10001 unter Linux. Die Demo
       # braucht den Rohdaten-Cache nicht, die Daten kommen per Dump (scripts/db_transfer.sh).

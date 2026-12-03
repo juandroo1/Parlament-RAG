@@ -127,7 +127,7 @@ def test_web_waits_for_healthy_app_and_sees_no_secrets(services: dict[str, Any])
     web = services["web"]
     assert web["build"] == "./web"
     assert web["depends_on"]["app"]["condition"] == "service_healthy"
-    assert web["ports"] == ["127.0.0.1:8080:8080"]
+    assert web["ports"] == ["127.0.0.1:8090:8080"]  # lokal 8090 (Spec 004)
     assert "env_file" not in web and "environment" not in web
     assert "/healthz" in " ".join(web["healthcheck"]["test"])
 
@@ -206,6 +206,7 @@ def test_prod_uses_haiku_over_api_key_with_limits(prod: dict[str, Any]) -> None:
     assert float(environment["DEMO_MONTHLY_BUDGET_USD"]) > 0
     assert int(environment["RATE_LIMIT_PER_HOUR"]) > 0
     assert environment["TRUST_PROXY_HEADERS"] == "true"
+    assert environment["MCP_ENABLED"] == "false"  # kein MCP in der Demo (Spec 004)
     for name, service in prod.items():
         for key in service.get("environment", {}):
             assert not re.search(r"PASSWORD|API_KEY|SECRET|TOKEN", key), f"{name}.{key}"
