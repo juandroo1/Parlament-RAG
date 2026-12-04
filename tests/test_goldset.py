@@ -52,6 +52,14 @@ def test_valid_item() -> None:
             "wertend ist beantwortbar",
         ),
         ({"tags": ["ausserhalb"]}, "ausserhalb ist unbeantwortbar"),
+        (
+            {
+                "answerable": False,
+                "expected_source_ids": [],
+                "tags": ["unanswerable", "legislatur-51"],
+            },
+            "legislatur-51 ist beantwortbar",
+        ),
         ({"language": "fr"}, "Tag fr fehlt"),
         ({"tags": ["fr"]}, "Tag fr bei deutscher Frage"),
         ({"filters": {"council": "NR"}}, "Tag filter fehlt"),
@@ -109,12 +117,13 @@ def _category(item: GoldenItem) -> str:
 
 
 def test_golden_composition(golden: list[GoldenItem]) -> None:
-    """Goldset v3: Endstand MVP (Spec 001, Abschnitt 6) plus q66 bis q80 aus Spec 003 (Task 8.1)."""
-    assert [item.id for item in golden] == [f"q{n:02d}" for n in range(1, 81)]
+    """Goldset v4: Endstand MVP (Spec 001, Abschnitt 6), q66 bis q80 aus Spec 003 (Task 8.1) und
+    q81 bis q94 aus Spec 005 (Task 10.3); q31 und q77 bis q79 sind seit Korpus v2 beantwortbar."""
+    assert [item.id for item in golden] == [f"q{n:02d}" for n in range(1, 95)]
     assert Counter(_category(item) for item in golden) == {
-        "beantwortbar de": 47,
-        "beantwortbar fr": 14,
-        "unbeantwortbar": 14,
+        "beantwortbar de": 57,
+        "beantwortbar fr": 19,
+        "unbeantwortbar": 13,
         "wertend": 5,
     }
     crosslingual = [item for item in golden if item.has("crosslingual")]
@@ -136,9 +145,25 @@ def test_person_time_subsets(golden: list[GoldenItem]) -> None:
     assert any(item.language == "fr" for item in outside)
 
 
+def test_legislature_51_subset(golden: list[GoldenItem]) -> None:
+    """Spec 005, AK-24.2: mindestens 10 beantwortbare Fragen zu 2019 bis 2023, Deutsch und
+    Französisch, jede mit Zeitraum; neue Fragen `ausserhalb` auch vor Dezember 2019."""
+    subset = [item for item in golden if item.has("legislatur-51")]
+    assert len(subset) >= 10
+    assert all(item.answerable and item.has("person-zeit") for item in subset)
+    assert {item.language for item in subset} == {"de", "fr"}
+    assert any(item.has("crosslingual") for item in subset)
+    assert not any(item.has("smoke") or item.has("teilkorpus") for item in subset)
+
+
 def test_smoke_suite_covers_all_categories(golden: list[GoldenItem]) -> None:
     smoke = [item for item in golden if item.has("smoke")]
     assert len(smoke) == 15
+    # AK-24.4: dieselben 15 Fragen wie seit v1
+    assert [item.id for item in smoke] == [
+        *("q01", "q02", "q04", "q05", "q07", "q09", "q12", "q13"),
+        *("q17", "q18", "q19", "q26", "q28", "q29", "q32"),
+    ]
     # Smoke-Suite unverändert seit v1, damit Smoke-Läufe vergleichbar bleiben (Task 4.5b)
     assert all(int(item.id[1:]) <= 33 for item in smoke)
     for tag in ("fr", "crosslingual", "filter", "unanswerable", "wertend", "teilkorpus"):

@@ -44,6 +44,7 @@ SUBSETS: dict[str, Callable[[GoldenItem], bool]] = {
     "teilkorpus": lambda item: item.has("teilkorpus"),
     "wertend": lambda item: item.has("wertend"),
     "person-zeit": lambda item: item.has("person-zeit"),
+    "legislatur-51": lambda item: item.has("legislatur-51"),
 }
 
 
