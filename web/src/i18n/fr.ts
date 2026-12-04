@@ -163,7 +163,7 @@ export const fr: Messages = {
       },
       {
         title: "D’où viennent les données",
-        text: "Bulletin officiel (procès-verbaux) et Curia Vista (objets), données ouvertes des Services du Parlement de l’Assemblée fédérale. Sessions de décembre 2023 à octobre 2026, en français et en allemand.",
+        text: "Bulletin officiel (procès-verbaux) et Curia Vista (objets), données ouvertes des Services du Parlement de l’Assemblée fédérale. Sessions de décembre 2019 à octobre 2026, en français et en allemand.",
       },
       {
         title: "Comment naît une réponse",
@@ -186,7 +186,7 @@ export const fr: Messages = {
     sourceBefore:
       "Services du Parlement de l’Assemblée fédérale, Berne. Données ouvertes via le service web",
     sourceAfter:
-      "(Bulletin officiel et Curia Vista), sessions jusqu’au 2 octobre 2026, téléchargées les 12 et 13 novembre 2026.",
+      "(Bulletin officiel et Curia Vista), sessions du 2 décembre 2019 au 2 octobre 2026, téléchargées les 12 et 13 novembre ainsi que le 3 décembre 2026.",
     notOfficialLabel: `Pas une publication officielle${NBSP}:`,
     notOfficial:
       "un projet privé, qui n’émane pas des Services du Parlement. Les réponses sont rédigées par un modèle d’IA à partir des passages trouvés. Seuls les passages originaux liés sur parlament.ch font foi. Le système restitue ce qui a été dit et n’évalue ni personnes, ni partis, ni objets.",

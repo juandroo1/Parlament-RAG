@@ -207,7 +207,9 @@ describe("App", () => {
       screen.getByText(/Parlamentsdienste der Bundesversammlung, Bern/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/heruntergeladen am 12\.\s+und 13\. November 2026/),
+      screen.getByText(
+        /vom 2\. Dezember 2019 bis 2\. Oktober 2026, heruntergeladen am 12\.\s+und 13\. November sowie am 3\. Dezember 2026/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Keine amtliche Veröffentlichung/),
@@ -271,7 +273,9 @@ describe("App", () => {
       screen.getByText(/Services du Parlement de l’Assemblée fédérale, Berne/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/téléchargées les 12 et 13 novembre 2026/),
+      screen.getByText(
+        /téléchargées les 12 et 13 novembre ainsi que le 3 décembre 2026/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "licence MIT" }),

@@ -35,11 +35,11 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 
 ## Auf einen Blick
 
-- **Korpus:** 42'515 Dokumente (Voten und Geschäftstexte, DE und FR) aus 15 Sessionen von Dezember 2023 bis Oktober 2026, 102'891 Chunks.
+- **Korpus:** 97'407 Dokumente (Voten und Geschäftstexte, DE und FR) aus 37 Sessionen von Dezember 2019 bis Oktober 2026 (51. und 52. Legislatur), 243'470 Chunks.
 - **Suche:** Vektorsuche mit dem lokalen, mehrsprachigen Modell bge-m3 in Postgres mit pgvector. Filter nach Rat, Zeitraum, Fraktion und Person wirken schon in der Datenbank. Eine deutsche Frage findet auch französische Voten.
 - **Person und Zeitraum aus der Frage:** «Was sagte Bundesrat Rösti 2025 zum Wolf?» sucht in seinen Voten von 2025, ohne zusätzlichen LLM-Aufruf. Liegt der Zeitraum ausserhalb der Daten, sagt das System das sofort.
 - **Antworten:** Claude Sonnet 5.5 antwortet in der Sprache der Frage und belegt jede Aussage mit [n]. Der Server ordnet die Nummern den Quellen zu, erfundene Quellen sind technisch ausgeschlossen. Reichen die Quellen nicht, sagt das System das klar.
-- **Qualität:** 80 von Hand geprüfte Fragen. Recall@10 0.840, Zitiergenauigkeit 0.978, Faithfulness 0.981, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.93 bei nur 0.016 falschen Ablehnungen; Fragen ausserhalb des Datenbestands zu 100 % ohne LLM-Aufruf erkannt.
+- **Qualität:** 80 von Hand geprüfte Fragen. Recall@10 0.840, Zitiergenauigkeit 0.978, Faithfulness 0.981, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.93 bei nur 0.016 falschen Ablehnungen; Fragen ausserhalb des Datenbestands zu 100 % ohne LLM-Aufruf erkannt. Gemessen auf dem Korpus ab Dezember 2023; die Messung auf dem erweiterten Korpus folgt mit Task 10.3.
 - **Experimente:** 4 Suchverfahren, 4 Index-Varianten und 4 Sprachmodelle gemessen und entschieden, jeder Lauf mit Git-SHA unter [`evals/results/`](evals/results/).
 - **Oberfläche:** Deutsch und Französisch umschaltbar, heller und dunkler Modus, für Handy und Desktop, mit einem kurzen Bereich «So funktioniert's». Barrierefrei geprüft mit axe; Lighthouse mobil 100/100/100/100 (Performance, Accessibility, Best Practices, SEO).
 - **Für Agenten:** MCP-Server unter `/mcp` mit Suche, Volltext und Geschäften, ohne LLM; genutzt vom Multi-Agent-System Weibel.
@@ -119,6 +119,8 @@ Gemessen gegen den eingefrorenen Korpus (Stichtag 2026-10-02) auf dem Goldset v3
 Recall@10 heisst: Anteil der erwarteten Quellen, die unter den ersten 10 gefundenen Dokumenten liegen. Erst die Erkennung von Person und Zeitraum (Spec 003) bringt beide Recall-Ziele über 0.80, ohne den Reranker, der auf der CPU zu langsam ist (siehe [Experimente](#experimente)): Viele Fragen nennen ein Bundesratsmitglied, und mit dem Personenfilter steigen dessen Voten nach oben. Die Antwortzeit über das Abo enthält jedes Mal den Start der Claude-Code-CLI und schwankt stark; die Erkennung selbst braucht rund 0.1 ms.
 
 **Prüfung des Judge:** 51 Urteile zu 7 Antworten (≈ 10 %) wurden gegen den Wortlaut der Quellen geprüft; 47 bestätigt, Übereinstimmung 92 % (`evals/results/2026-11-14_a201a9c_judge-check.md`). Die Prüfung hat Claude Opus 5.5 vorgenommen und Sandro freigegeben; eine unabhängige Prüfung jedes Urteils von Hand steht noch aus. Der Judge war eher zu nachsichtig bei Sinnverschiebungen, die beiden Antwort-Metriken sind deshalb eher leicht überschätzt.
+
+**Erweiterter Korpus (Spec 005):** Seit Task 10.2 enthält der Korpus auch die 51. Legislatur ab Dezember 2019. Die Tabelle oben gilt noch für den Korpus ab Dezember 2023. Auf dem erweiterten Korpus erreicht die Suche allein auf dem Goldset v3 Recall@10 0.813 und MRR@10 0.707 (vorher 0.840 und 0.728, `evals/results/2026-12-04_b749342_full-vector.md`). Fünf Fragen ohne Zeitangabe finden jetzt ältere Debatten zum selben Thema, etwa die Swisscoy-Verlängerung von 2020 statt jener von 2023. Ob diese Quellen die Fragen ebenfalls beantworten, prüft Task 10.3 mit dem Goldset v4; danach folgt ein neuer Lauf mit Antworten.
 
 ### Experimente
 
@@ -211,11 +213,11 @@ Fragen ohne ausreichende Grundlage unter der Schwelle kosten nichts, weil sie da
 
 | Schritt | Wert |
 |---|---|
-| Suche (ganzer Korpus, CPU) | p50 0.4 s, p95 1.0 s |
+| Suche (ganzer Korpus, CPU) | p50 0.15 s, p95 0.5 s (243'470 Chunks, nur Retrieval; direkt nach einem Neustart der Datenbank bis rund 0.9 s, bis der Index im Cache liegt) |
 | Antwort mit Sonnet über das Abo | p50 6.4 s, p95 12.5 s (inklusive rund 1,5 s Start der CLI) |
 | Erste Anfrage nach dem Start | rund 7 s zusätzlich (Embedding-Modell lädt) |
 
-**Infrastruktur:** Der volle Index braucht auf der CPU rund 17 Stunden (1,7 Chunks/s), eine Session rund 1,5 Stunden. Die Datenbank belegt danach 1,7 GB, das Embedding-Modell rund 4 GB im Volume `hf-cache`. Beim Einbetten braucht der Container rund 4 GB Arbeitsspeicher.
+**Infrastruktur:** Der volle Index braucht auf der CPU rund 42 Stunden (1,6 Chunks/s), eine Session rund 1,5 Stunden. Die Erweiterung um die 51. Legislatur (55'480 neue oder geänderte Dokumente, 143'222 Chunks) lief in zwei Etappen rund 25 Stunden. Die Datenbank belegt danach 4,0 GB, davon 1,9 GB für den Vektor-Index (HNSW), das Embedding-Modell rund 4 GB im Volume `hf-cache`. Beim Einbetten braucht der Container rund 4 GB Arbeitsspeicher.
 
 ## Bekannte Grenzen
 
@@ -281,10 +283,10 @@ Das Embedding-Modell [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) (MIT-Lize
 
 ### Korpus-Stand
 
-Der Korpus für die Evals ist auf den **Stichtag 2026-10-02** eingefroren (Ende der Herbstsession 2026): 15 Sessions seit der Wintersession 2023, 42'515 Dokumente (26'401 Voten, 8'057 Geschäfte je Sprache) und 102'891 Chunks. Experimente laufen auf dem Teilkorpus Herbstsession 2026 (`--session-id 5215`). Den gleichen Stand erzeugen:
+Der Korpus für die Evals ist auf den **Stichtag 2026-10-02** eingefroren (Ende der Herbstsession 2026): 37 Sessions seit der Wintersession 2019, 97'407 Dokumente (58'857 Voten, 19'275 Geschäfte je Sprache) und 243'470 Chunks (Korpus v2; bis Task 10.1: 15 Sessions seit der Wintersession 2023, 42'515 Dokumente, 102'891 Chunks). Experimente laufen auf dem Teilkorpus Herbstsession 2026 (`--session-id 5215`). Den gleichen Stand erzeugen:
 
 ```bash
-docker compose run --rm app parlrag ingest --since 2023-12-01 --until 2026-10-02   # rund 20 Minuten
+docker compose run --rm app parlrag ingest --since 2019-12-01 --until 2026-10-02   # rund 50 Minuten
 ```
 
 Der volle Index läuft am besten losgelöst im Hintergrund, zuerst der Teilkorpus, dann der Rest:
@@ -397,7 +399,7 @@ Die Demo läuft mit denselben Compose-Dateien wie lokal, ergänzt um [`docker-co
 - **Kostendeckel:** 5 USD pro Kalendermonat, verteilt auf die Tage. Jeden Tag steht der Rest des Monatsbudgets geteilt durch die verbleibenden Tage zur Verfügung, am Monatsanfang also rund 100 Fragen. Ist das Tagesbudget aufgebraucht, antwortet die API bis Mitternacht (UTC) mit 429 und einem Hinweis. Die Ausgaben stehen in der Tabelle `api_usage`.
 - **Rate-Limit:** 10 Fragen pro Stunde und IP-Adresse. Die Adressen bleiben nur im Arbeitsspeicher.
 
-Lokal sind beide Grenzen aus (`DEMO_MONTHLY_BUDGET_USD=0`, `RATE_LIMIT_PER_HOUR=0`). Die Datenbank kommt als Dump auf den Server (`scripts/db_transfer.sh`, rund 600 MB), statt dort 17 Stunden neu zu indexieren. Server, Konfiguration, Datenübertragung und Betrieb beschreibt [`docs/deployment.md`](docs/deployment.md).
+Lokal sind beide Grenzen aus (`DEMO_MONTHLY_BUDGET_USD=0`, `RATE_LIMIT_PER_HOUR=0`). Die Datenbank kommt als Dump auf den Server (`scripts/db_transfer.sh`, rund 600 MB), statt dort rund 42 Stunden neu zu indexieren. Server, Konfiguration, Datenübertragung und Betrieb beschreibt [`docs/deployment.md`](docs/deployment.md).
 
 ## Lokale Entwicklung mit uv
 
