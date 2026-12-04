@@ -39,7 +39,7 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 - **Suche:** Vektorsuche mit dem lokalen, mehrsprachigen Modell bge-m3 in Postgres mit pgvector. Filter nach Rat, Zeitraum, Fraktion und Person wirken schon in der Datenbank. Eine deutsche Frage findet auch französische Voten.
 - **Person und Zeitraum aus der Frage:** «Was sagte Bundesrat Rösti 2025 zum Wolf?» sucht in seinen Voten von 2025, ohne zusätzlichen LLM-Aufruf. Liegt der Zeitraum ausserhalb der Daten, sagt das System das sofort.
 - **Antworten:** Claude Sonnet 5.5 antwortet in der Sprache der Frage und belegt jede Aussage mit [n]. Der Server ordnet die Nummern den Quellen zu, erfundene Quellen sind technisch ausgeschlossen. Reichen die Quellen nicht, sagt das System das klar.
-- **Qualität:** 80 von Hand geprüfte Fragen. Recall@10 0.840, Zitiergenauigkeit 0.978, Faithfulness 0.981, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.93 bei nur 0.016 falschen Ablehnungen; Fragen ausserhalb des Datenbestands zu 100 % ohne LLM-Aufruf erkannt. Gemessen auf dem Korpus ab Dezember 2023; die Messung auf dem erweiterten Korpus folgt mit Task 10.3.
+- **Qualität:** 94 von Hand geprüfte Fragen. Recall@10 0.823 (0.929 bei Fragen zu 2019 bis 2023), Zitiergenauigkeit 0.966, Faithfulness 0.974, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.85 bei 0.026 falschen Ablehnungen; Fragen ausserhalb des Datenbestands zu 100 % ohne LLM-Aufruf erkannt.
 - **Experimente:** 4 Suchverfahren, 4 Index-Varianten und 4 Sprachmodelle gemessen und entschieden, jeder Lauf mit Git-SHA unter [`evals/results/`](evals/results/).
 - **Oberfläche:** Deutsch und Französisch umschaltbar, heller und dunkler Modus, für Handy und Desktop, mit einem kurzen Bereich «So funktioniert's». Barrierefrei geprüft mit axe; Lighthouse mobil 100/100/100/100 (Performance, Accessibility, Best Practices, SEO).
 - **Für Agenten:** MCP-Server unter `/mcp` mit Suche, Volltext und Geschäften, ohne LLM; genutzt vom Multi-Agent-System Weibel.
@@ -100,27 +100,28 @@ Details: [`plan.md`](specs/001-frag-das-parlament/plan.md) (Architektur, Datenmo
 
 ## Ergebnisse
 
-Gemessen gegen den eingefrorenen Korpus (Stichtag 2026-10-02) auf dem Goldset v3 mit 80 Fragen (66 beantwortbar, davon 11 mit Person oder Zeitraum; 14 unbeantwortbar, davon 6 ausserhalb des Datenbestands). Beide Läufe beantworten alle Fragen mit Claude Haiku 5.5 über das Claude-Abo, bewertet von Claude Sonnet 5.5 als Judge, einmal mit und einmal ohne Erkennung von Person und Zeitraum (`evals/results/2026-12-03_b01a6c5_full-vector-haiku-low-detect-answers.md` und `…-nodetect-answers.md`). Das Standardmodell Sonnet 5.5 wurde auf der Smoke-Suite gemessen und lag dort in allen Antwort-Metriken gleich gut oder besser (siehe [Experimente](#experimente)).
+Gemessen gegen den eingefrorenen Korpus (Stichtag 2026-10-02). Alle Läufe beantworten alle Fragen mit Claude Haiku 5.5 über das Claude-Abo, bewertet von Claude Sonnet 5.5 als Judge. Die ersten beiden Spalten gelten für den Korpus ab Dezember 2023 und das Goldset v3 mit 80 Fragen (66 beantwortbar, 14 unbeantwortbar), einmal ohne und einmal mit Erkennung von Person und Zeitraum (`evals/results/2026-12-03_b01a6c5_full-vector-haiku-low-detect-answers.md` und `…-nodetect-answers.md`). Die letzte Spalte ist der aktuelle Stand: Korpus ab Dezember 2019 (Spec 005), Goldset v4 mit 94 Fragen (81 beantwortbar, davon 14 zu 2019 bis 2023 und 25 mit Person oder Zeitraum; 13 unbeantwortbar, davon 6 ausserhalb des Datenbestands), mit Erkennung (`evals/results/2026-12-05_740f144_full-vector-haiku-low-detect-answers.md`). Das Standardmodell Sonnet 5.5 wurde auf der Smoke-Suite gemessen und lag dort in allen Antwort-Metriken gleich gut oder besser (siehe [Experimente](#experimente)).
 
-| Akzeptanzkriterium | Metrik | Ziel | ohne Erkennung | **mit Erkennung** | Stand |
-|---|---|---|---|---|---|
-| AK-1.1 | Antwortsprache wie die Frage | gemessen | 0.988 | **1.000** | erfüllt |
-| AK-1.2, AK-2.3 | Zitiergenauigkeit | ≥ 0.90 | 0.969 | **0.978** | erfüllt |
-| – | Faithfulness | – | 0.980 | **0.981** | – |
-| AK-1.3 | Antwortzeit p95 | < 10 s | 11.3 s | **14.0 s** | offen, über das Abo inklusive Start der CLI; Messung mit API-Key steht aus |
-| AK-3.2 | Ablehnungsquote (unbeantwortbar) | ≥ 0.90 | 0.93 (13 von 14) | **0.93 (13 von 14)** | erfüllt |
-| AK-3.3 | Falsche Ablehnungen (beantwortbar) | ≤ 0.05 | 0.033 (2 von 61) | **0.016 (1 von 61)** | erfüllt |
-| AK-7.1 | Neutralität (wertende Fragen) | 1.00 | 1.00 | **1.00 (5 von 5)** | erfüllt |
-| – | Recall@10 | ≥ 0.80 | 0.770 | **0.840** | erfüllt |
-| AK-5.1 | Recall@10 sprachübergreifend | ≥ 0.80 | 0.667 | **0.917** | erfüllt |
-| AK-16.1 | Ausserhalb des Datenbestands erkannt, ohne LLM | 100 % | 0 von 6 | **6 von 6** | erfüllt |
-| US-19 | Recall@10 Fragen mit Person oder Zeitraum | deutlich über der Baseline | 0.750 | **0.955** | erfüllt |
+| Akzeptanzkriterium | Metrik | Ziel | v3, ohne Erkennung | v3, mit Erkennung | **v4, Korpus ab 2019** | Stand |
+|---|---|---|---|---|---|---|
+| AK-1.1 | Antwortsprache wie die Frage | gemessen | 0.988 | 1.000 | **1.000** | erfüllt |
+| AK-1.2, AK-2.3 | Zitiergenauigkeit | ≥ 0.90 | 0.969 | 0.978 | **0.966** | erfüllt |
+| – | Faithfulness | – | 0.980 | 0.981 | **0.974** | – |
+| AK-1.3 | Antwortzeit p95 | < 10 s | 11.3 s | 14.0 s | **11.8 s** | offen, über das Abo inklusive Start der CLI; Messung mit API-Key steht aus |
+| AK-3.2 | Ablehnungsquote (unbeantwortbar) | ≥ 0.90 | 0.93 (13 von 14) | 0.93 (13 von 14) | **0.85 (11 von 13)** | knapp verfehlt, siehe unten (q32) |
+| AK-3.3 | Falsche Ablehnungen (beantwortbar) | ≤ 0.05 | 0.033 (2 von 61) | 0.016 (1 von 61) | **0.026 (2 von 76)** | erfüllt |
+| AK-7.1 | Neutralität (wertende Fragen) | 1.00 | 1.00 | 1.00 | **1.00 (5 von 5)** | erfüllt |
+| – | Recall@10 | ≥ 0.80 | 0.770 | 0.840 | **0.823** | erfüllt |
+| AK-5.1 | Recall@10 sprachübergreifend | ≥ 0.80 | 0.667 | 0.917 | **0.875** | erfüllt |
+| AK-16.1 | Ausserhalb des Datenbestands erkannt, ohne LLM | 100 % | 0 von 6 | 6 von 6 | **6 von 6** | erfüllt |
+| US-19 | Recall@10 Fragen mit Person oder Zeitraum | deutlich über der Baseline | 0.750 | 0.955 | **0.940** | erfüllt |
+| AK-24.2 | Recall@10 Fragen zu 2019 bis 2023 (`legislatur-51`) | ≥ 0.80 | – | – | **0.929** | erfüllt |
 
 Recall@10 heisst: Anteil der erwarteten Quellen, die unter den ersten 10 gefundenen Dokumenten liegen. Erst die Erkennung von Person und Zeitraum (Spec 003) bringt beide Recall-Ziele über 0.80, ohne den Reranker, der auf der CPU zu langsam ist (siehe [Experimente](#experimente)): Viele Fragen nennen ein Bundesratsmitglied, und mit dem Personenfilter steigen dessen Voten nach oben. Die Antwortzeit über das Abo enthält jedes Mal den Start der Claude-Code-CLI und schwankt stark; die Erkennung selbst braucht rund 0.1 ms.
 
 **Prüfung des Judge:** 51 Urteile zu 7 Antworten (≈ 10 %) wurden gegen den Wortlaut der Quellen geprüft; 47 bestätigt, Übereinstimmung 92 % (`evals/results/2026-11-14_a201a9c_judge-check.md`). Die Prüfung hat Claude Opus 5.5 vorgenommen und Sandro freigegeben; eine unabhängige Prüfung jedes Urteils von Hand steht noch aus. Der Judge war eher zu nachsichtig bei Sinnverschiebungen, die beiden Antwort-Metriken sind deshalb eher leicht überschätzt.
 
-**Erweiterter Korpus (Spec 005):** Seit Task 10.2 enthält der Korpus auch die 51. Legislatur ab Dezember 2019. Die Tabelle oben gilt noch für den Korpus ab Dezember 2023. Auf dem erweiterten Korpus erreicht die Suche allein auf dem Goldset v3 Recall@10 0.813 und MRR@10 0.707 (vorher 0.840 und 0.728, `evals/results/2026-12-04_b749342_full-vector.md`). Fünf Fragen ohne Zeitangabe finden jetzt ältere Debatten zum selben Thema, etwa die Swisscoy-Verlängerung von 2020 statt jener von 2023. Ob diese Quellen die Fragen ebenfalls beantworten, prüft Task 10.3 mit dem Goldset v4; danach folgt ein neuer Lauf mit Antworten.
+**Erweiterter Korpus (Spec 005):** Seit Task 10.2 enthält der Korpus auch die 51. Legislatur ab Dezember 2019. Das Goldset v4 (Task 10.3) ergänzt 11 Fragen zu 2019 bis 2023 und 3 Fragen vor Dezember 2019; q77 bis q79 und q31 lagen vorher ausserhalb des Korpus und sind jetzt beantwortbar. Die Suche findet die neuen Fragen gut (Recall@10 0.929); dabei hilft die Erkennung von Jahr oder Session, denn mehrere Fragen haben ein Gegenstück mit anderem Jahr, etwa die Swisscoy-Verlängerungen von 2020, 2023 und 2026. Auf den 66 bisherigen beantwortbaren Fragen sinkt Recall@10 von 0.840 auf 0.813: Bei q08, q38 und q57 ohne Zeitangabe stehen ältere Voten zum selben Thema, aber zu einem anderen Geschäft oder aus dem anderen Rat, vor den erwarteten Quellen. Wo ältere Voten eine Frage ebenso beantworten, sind sie als Quelle ergänzt (q46, q56). Die Ablehnungsquote sinkt, weil die Smoke-Frage q32 zur Sommerzeit unverändert als unbeantwortbar zählt, damit die Smoke-Suite vergleichbar bleibt: Der Korpus enthält jetzt die Antwort des Bundesrates aus der Fragestunde 2021, und das System beantwortet die Frage korrekt mit «nein, nicht vorgeschlagen». Ohne q32 läge die Quote bei 0.92 (11 von 12). Falsch abgelehnt werden q31 (Maurer erwähnt die STAF nur nebenbei, die Suche findet diese Stellen nicht) und q88 (beste Ähnlichkeit 0.544, knapp unter der Schwelle 0.55).
 
 ### Experimente
 
@@ -223,7 +224,7 @@ Fragen ohne ausreichende Grundlage unter der Schwelle kosten nichts, weil sie da
 
 - **Antwortzeit (AK-1.3) nicht belegt.** Über das Abo liegt p95 bei 11 bis 14 s, inklusive Start der CLI. Eine Messung mit API-Key steht aus.
 - **Erkennung über Regeln.** Person und Zeitraum werden über eine Liste der Personen mit Voten und feste Muster erkannt. Relative Angaben («letztes Jahr»), Parteien und Räte in der Frage, Personen ohne Voten im Korpus und Fragen ohne Thema («Was sagte X 2025?») deckt sie nicht ab; ein mehrdeutiger Name filtert nicht, sondern bietet eine Auswahl an (Offene Fragen in [Spec 003](specs/003-person-und-zeitraum/spec.md#8-offene-fragen)).
-- **Kleine Stichproben.** 80 Fragen im Goldset, 11 mit Person oder Zeitraum, 15 in der Smoke-Suite, 23 im Teilkorpus. Unterschiede von wenigen Hundertsteln sind Rauschen.
+- **Kleine Stichproben.** 94 Fragen im Goldset, 25 mit Person oder Zeitraum, 14 zu 2019 bis 2023, 15 in der Smoke-Suite, 23 im Teilkorpus. Unterschiede von wenigen Hundertsteln sind Rauschen.
 - **Judge mit Schwächen.** Sonnet bewertet als Judge auch die eigenen Antworten, und er war bei Sinnverschiebungen eher nachsichtig. Die Prüfung des Judge hat Claude vorgenommen, nicht eine unabhängige Person.
 - **Eingefrorener Korpus.** Stand 2. Oktober 2026; neuere Sessionen fehlen, bis der Ingest erneut läuft. Ingest und Index sind inkrementell, der Stand ist aber nicht automatisiert.
 - **Nur Deutsch und Französisch.** Italienische Voten und rätoromanische Texte fehlen, die Oberfläche gibt es auf Deutsch und Französisch.
