@@ -12,7 +12,7 @@ Die Quelle der Wahrheit liegt in `specs/`. Jedes Vorhaben hat einen eigenen Ordn
 - `specs/002-redesign/`: Redesign der Web-UI (Dark Mode, DE/FR, Handy und Desktop), abgeschlossen (Version 1.1 mit Ergänzung Filter).
 - `specs/003-person-und-zeitraum/`: Person und Zeitraum aus der Frage erkennen, Filter «Person», Hinweis ausserhalb des Datenbestands, abgeschlossen.
 - `specs/004-mcp-server/`: MCP-Server unter `/mcp` für Agenten (Weibel), Web-UI lokal auf Port 8090; umgesetzt mit Task 9.1.
-- `specs/005-daten-ab-2019-und-themen/`: Daten ab der Wintersession 2019 (51. Legislatur) und Themen einer Person bei Fragen ohne Thema, **aktive Spec**.
+- `specs/005-daten-ab-2019-und-themen/`: Daten ab der Wintersession 2019 (51. Legislatur) und Themen einer Person bei Fragen ohne Thema, abgeschlossen (Demo mit dem erweiterten Korpus seit Task 10.6).
 
 Ein neues Vorhaben beginnt mit einem neuen Ordner `specs/006-…/` (zuerst `spec.md`, nach Freigabe `plan.md` und `tasks.md`); er wird hier als aktive Spec eingetragen.
 
