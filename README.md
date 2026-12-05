@@ -365,11 +365,12 @@ Die Oberfläche (http://127.0.0.1:8090) zeigt Frage mit Beispielen, aufklappbare
 
 - **Kopfzeile:** Logo, Knopf «So funktioniert's» (Datenquelle, Vorgehen, Grenzen, Datenschutz), Umschalter DE/FR und Darstellung (Hell, Dunkel, wie System). Beide Einstellungen bleiben im Browser gespeichert; ohne Wahl gelten Sprache und Farbschema des Systems.
 - **Person und Zeitraum:** Was aus der Frage erkannt wurde, steht über der Antwort («Gesucht in: Voten von Rösti Albert · 2025») und lässt sich mit einem Klick entfernen; dann fragt die Seite ohne Erkennung neu. Bei einem mehrdeutigen Namen bietet sie die Personen zur Auswahl an. Liegt der Zeitraum ausserhalb der Daten, nennt sie den abgedeckten Zeitraum. Das Feld «Person» in den Filtern schlägt beim Tippen Personen mit Voten vor (per Tastatur bedienbar, Akzente egal).
+- **Themen einer Person:** Nennt die Frage eine Person, aber kein Thema («Was sagte Tamara Funiciello 2025?»), zeigt die Seite statt einer Antwort die Themen, zu denen die Person im Zeitraum gesprochen hat, direkt aus der Datenbank und ohne KI. Ein Klick auf ein Thema fragt «Was sagte Tamara Funiciello zu «…»?» mit Person und Zeitraum als Filter; «Zurück zu den Themen» führt wieder zur Liste. Hat die Person im Zeitraum nicht gesprochen, nennt die Seite den Zeitraum ihrer Voten.
 - **Sprache:** Die Oberfläche spricht Deutsch oder Französisch, auch die Meldungen der API (über den Fehlercode). Die Antwort kommt immer in der Sprache der Frage.
 - **Erscheinungsbild:** Farben aus dem Logo, eigenständig und ohne Anlehnung an Behördenseiten; der Hinweis «Privates Projekt – keine amtliche Veröffentlichung» steht gleich unter der Kopfzeile. Schriften (Inter, Plus Jakarta Sans) liefert der Server selbst aus, ohne Anfragen an Dritte.
 - **Barrierefreiheit:** Kontraste nach WCAG 2.2 AA in beiden Modi, vollständig per Tastatur bedienbar, Rücksicht auf «Bewegung reduzieren». Gemessen mit Lighthouse (mobil, hell und dunkel je 100 in allen vier Kategorien) und mit axe in den Tests.
 
-Spec, Entwürfe und Entscheide zum Redesign: [`specs/002-redesign/`](specs/002-redesign/spec.md); zu Person und Zeitraum: [`specs/003-person-und-zeitraum/`](specs/003-person-und-zeitraum/spec.md).
+Spec, Entwürfe und Entscheide zum Redesign: [`specs/002-redesign/`](specs/002-redesign/spec.md); zu Person und Zeitraum: [`specs/003-person-und-zeitraum/`](specs/003-person-und-zeitraum/spec.md); zu den Themen einer Person: [`specs/005-daten-ab-2019-und-themen/`](specs/005-daten-ab-2019-und-themen/spec.md).
 
 ## Evals
 

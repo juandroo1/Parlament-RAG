@@ -192,7 +192,7 @@ def test_topics_text_without_votes_names_the_span() -> None:
         "vom 4. Dezember 2019 bis 21. Dezember 2023."
     )
     assert topics_text(empty, YEAR, "fr") == (
-        "Alain Berset n'a pas pris la parole en 2025. Les interventions de Alain Berset dans le "
+        "Alain Berset n'a pas pris la parole en 2025. Les interventions d'Alain Berset dans le "
         "corpus vont du 4 décembre 2019 au 21 décembre 2023."
     )
     nobody = empty.model_copy(update={"speaker_span": None})

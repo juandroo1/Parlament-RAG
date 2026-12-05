@@ -10,7 +10,9 @@ import { expectAccessible } from "./test/axe";
 import {
   AMBIGUOUS,
   DETECTED_ANSWER,
+  NO_VOTES,
   OUT_OF_RANGE,
+  TOPICS,
   SPEECH,
   apiMock,
 } from "./test/fixtures";
@@ -112,6 +114,36 @@ describe.each(["de-CH", "fr-CH"])(
       const user = setup();
       await ask(user);
       await screen.findByRole("link", { name: /^(Quelle|Source) 1$/ });
+      await expectAccessible();
+    });
+
+    it("Themenliste (Spec 005, AK-25.4)", async () => {
+      vi.stubGlobal("fetch", apiMock(TOPICS));
+      const user = setup();
+      await ask(user);
+      await screen.findByRole("heading", { name: /^(Themen|Sujets)$/ });
+      await expectAccessible();
+    });
+
+    it("Frage zu einem Thema mit «Zurück» (Spec 005)", async () => {
+      vi.stubGlobal("fetch", apiMock(TOPICS, DETECTED_ANSWER));
+      const user = setup();
+      await ask(user);
+      await user.click(await screen.findByRole("button", { name: /Stalking/ }));
+      await screen.findByRole("button", {
+        name: /^(Zurück zu den Themen|Retour aux sujets)$/,
+      });
+      await screen.findByRole("link", { name: /^(Quelle|Source) 1$/ });
+      await expectAccessible();
+    });
+
+    it("keine Voten im Zeitraum (Spec 005, AK-25.6)", async () => {
+      vi.stubGlobal("fetch", apiMock(NO_VOTES));
+      const user = setup();
+      await ask(user);
+      await screen.findByRole("heading", {
+        name: /^(Keine Voten in diesem Zeitraum|Aucune intervention pendant cette période)$/,
+      });
       await expectAccessible();
     });
 

@@ -47,6 +47,12 @@ def period_phrase(filters: SearchFilters, language: str) -> str:
     return f"jusqu'au {long_date(end, language)}" if fr else f"bis {long_date(end, language)}"
 
 
+def _of(name: str) -> str:
+    """Französisch «de» vor einem Namen, elidiert vor Vokal: «d'Alain Berset»."""
+    vowel = name[:1].lower() in "aeiouyàâäéèêëîïôöùûü"
+    return f"d'{name}" if vowel else f"de {name}"
+
+
 def _count(n: int, singular: str, plural: str) -> str:
     return f"{n} {singular if n == 1 else plural}"
 
@@ -80,7 +86,7 @@ def topics_text(topics: TopicList, filters: SearchFilters, language: str) -> str
         span = topics.speaker_span
         if span is None:
             return (
-                f"Le corpus ne contient aucune intervention de {name}."
+                f"Le corpus ne contient aucune intervention {_of(name)}."
                 if fr
                 else f"Im Korpus gibt es keine Voten von {name}."
             )
@@ -88,7 +94,7 @@ def topics_text(topics: TopicList, filters: SearchFilters, language: str) -> str
         if fr:
             missing = f"{name} n'a pas pris la parole {period}".rstrip() + "."
             return (
-                f"{missing} Les interventions de {name} dans le corpus vont du {dates[0]} "
+                f"{missing} Les interventions {_of(name)} dans le corpus vont du {dates[0]} "
                 f"au {dates[1]}."
             )
         where = f" {period}" if period else ""
