@@ -85,3 +85,5 @@ Als Nutzerin will ich bei «Was sagte X 2025?» sehen, wozu X gesprochen hat, st
 - Themen nur mit Zeitraum, ohne Person («Worüber wurde in der Herbstsession 2025 debattiert?»)?
 - Lohnt sich ein Reranker oder ein anderes Embedding-Modell, wenn der Korpus doppelt so gross ist?
 - Noch ältere Legislaturen (50. ab 2015)?
+- Rat aus der Frage erkennen («Zu welchen Themen sprach Damian Müller im Ständerat?»)? Heute fällt «im Ständerat» bei der Themenliste nur als Füllwort weg; die Liste umfasst beide Räte, ausser der Rat ist als Filter gesetzt (Task 10.4).
+- Themenliste ohne API-Key: Die Pipeline prüft den Key beim Start, auch wenn eine Themenliste kein LLM braucht (lokal im Container ohne Key nicht nutzbar; die Demo hat einen Key).

@@ -1,11 +1,13 @@
 """Ein- und Ausgabe von `POST /ask` (plan.md, Abschnitt 8)."""
 
 import datetime as dt
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from parlrag.generation.pipeline import AskResult
 from parlrag.query.speakers import Speaker
+from parlrag.query.topics import SpeakerSpan, Topic
 from parlrag.retrieval import SearchFilters
 
 
@@ -84,6 +86,23 @@ class AskResponse(BaseModel):
     retried_without: list[str] = Field(
         description="Ohne diese erkannten Filter neu gesucht (z. B. speaker), sonst leer."
     )
+    answer_type: Literal["answer", "topics"] = Field(
+        default="answer",
+        description="`topics`: Die Frage nennt eine Person, aber kein Thema; statt einer Antwort "
+        "kommt die Liste der Themen der Person (Spec 005, ohne Suche und ohne LLM). `answer` "
+        "enthält dann dieselbe Liste als Text.",
+    )
+    topics: list[Topic] = Field(
+        default_factory=list,
+        description="Bei `topics`: höchstens 15 Themen, sortiert nach Zahl der Voten, dann nach "
+        "dem neuesten Datum; sonst leer.",
+    )
+    total_topics: int = Field(default=0, description="Bei `topics`: Zahl aller Themen.")
+    total_votes: int = Field(default=0, description="Bei `topics`: Zahl aller Voten.")
+    speaker_span: SpeakerSpan | None = Field(
+        default=None,
+        description="Bei `topics` ohne Voten im Zeitraum: Zeitraum aller Voten der Person.",
+    )
 
 
 def to_response(result: AskResult, latency_ms: float) -> AskResponse:
@@ -140,4 +159,9 @@ def to_response(result: AskResult, latency_ms: float) -> AskResponse:
         ),
         speaker_candidates=list(result.speaker_candidates),
         retried_without=list(result.retried_without),
+        answer_type="topics" if result.topics is not None else "answer",
+        topics=list(result.topics.topics) if result.topics is not None else [],
+        total_topics=result.topics.total_topics if result.topics is not None else 0,
+        total_votes=result.topics.total_votes if result.topics is not None else 0,
+        speaker_span=result.topics.speaker_span if result.topics is not None else None,
     )

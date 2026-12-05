@@ -23,6 +23,7 @@ from parlrag.llm import (
 )
 from parlrag.query import Speaker
 from parlrag.query.resolve import Coverage
+from parlrag.query.topics import Topic, TopicList
 from parlrag.retrieval import SearchFilters, SearchHit
 
 HIT = SearchHit(
@@ -395,3 +396,60 @@ def test_out_of_range_is_a_normal_answer(api: dict[str, Any]) -> None:
     body = response.json()
     assert body["insufficient_reason"] == "out_of_range"
     assert body["usage"]["model"] is None and body["usage"]["cost_usd"] == 0.0
+
+
+def test_topics_are_returned_structured() -> None:
+    """Spec 005, AK-25.5: `answer_type` und Themen strukturiert; `answer` mit der Liste als Text
+    für alte Clients."""
+    topics = TopicList(
+        speaker="Rösti Albert",
+        topics=[
+            Topic(
+                business_number="24.001",
+                title="Wolf. Regulierung",
+                councils=["NR", "SR"],
+                first_date=dt.date(2025, 3, 4),
+                last_date=dt.date(2025, 6, 10),
+                votes=4,
+                url="https://www.parlament.ch/votum1",
+            )
+        ],
+        total_topics=7,
+        total_votes=19,
+    )
+    pipeline = FakePipeline(
+        _answer(answer="Albert Rösti sprach 2025 zu 7 Themen.", sources=[], usage=None, attempts=0),
+        topics=topics,
+    )
+    app.dependency_overrides[pipeline_provider] = lambda: lambda: pipeline
+    try:
+        response = TestClient(app).post("/ask", json={"question": "Was sagte Rösti 2025?"})
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["answer_type"] == "topics"
+    assert body["answer"] == "Albert Rösti sprach 2025 zu 7 Themen."
+    assert body["topics"] == [
+        {
+            "business_number": "24.001",
+            "title": "Wolf. Regulierung",
+            "councils": ["NR", "SR"],
+            "first_date": "2025-03-04",
+            "last_date": "2025-06-10",
+            "votes": 4,
+            "url": "https://www.parlament.ch/votum1",
+        }
+    ]
+    assert (body["total_topics"], body["total_votes"], body["speaker_span"]) == (7, 19, None)
+    assert body["sources"] == [] and body["usage"]["model"] is None
+
+
+def test_answers_keep_the_old_shape_with_topic_defaults(api: dict[str, Any]) -> None:
+    """Alte Clients bleiben gültig: neue Felder mit Standardwerten."""
+    body = api["client"].post("/ask", json={"question": QUESTION}).json()
+    assert body["answer_type"] == "answer"
+    assert body["topics"] == [] and body["total_topics"] == 0 and body["speaker_span"] is None
+    schema = api["client"].get("/openapi.json").json()["components"]["schemas"]["AskResponse"]
+    required = set(schema.get("required", []))
+    assert not {"answer_type", "topics", "total_topics", "total_votes", "speaker_span"} & required

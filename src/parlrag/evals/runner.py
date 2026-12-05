@@ -137,8 +137,9 @@ def evaluate_retrieval(
     clock: Callable[[], float] = time.perf_counter,
     progress: Callable[[QuestionResult], None] | None = None,
 ) -> RetrievalReport:
-    answerable = [item for item in items if item.answerable]
-    if not answerable:
+    # Fragen ohne Thema laufen nicht durch das Retrieval (Spec 005, plan.md Abschnitt 3).
+    answerable = [item for item in items if item.retrieval]
+    if not answerable and not any(item.has("ohne-thema") for item in items):
         raise ValueError("Keine beantwortbaren Fragen in der Auswahl")
     results: list[QuestionResult] = []
     for item in answerable:
@@ -159,10 +160,11 @@ def evaluate_retrieval(
             subsets[name] = SubsetResult(n=len(members), metrics=summarize(members))
     return RetrievalReport(
         questions=results,
-        skipped_unanswerable=len(items) - len(answerable),
-        metrics=summarize(results),
+        skipped_unanswerable=sum(not item.answerable for item in items),
+        # nur Fragen ohne Thema (`--tag ohne-thema --answers`): kein Retrieval, keine Metriken
+        metrics=summarize(results) if results else {},
         subsets=subsets,
-        similarities={item.id: similarities[item.id] for item in items},
+        similarities={item.id: similarities[item.id] for item in items if item.id in similarities},
     )
 
 

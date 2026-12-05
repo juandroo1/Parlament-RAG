@@ -1,6 +1,6 @@
 # Goldset
 
-`golden.jsonl` enthält die Fragen, an denen die Evals Retrieval und Antworten messen (plan.md, Abschnitt 9). Stand: **Goldset v4** mit 94 Fragen: v1 mit 33 Fragen aus Task 3.1, ausgebaut in Task 4.5b auf 65 Fragen (v2, Endstand MVP, Spec 001, Abschnitt 6), ergänzt in Task 8.1 um 15 Fragen mit Person oder Zeitraum (v3, Spec 003, AK-19.1) und in Task 10.3 um 14 Fragen zum Korpus ab Dezember 2019 (v4, Spec 005, AK-24.2).
+`golden.jsonl` enthält die Fragen, an denen die Evals Retrieval und Antworten messen (plan.md, Abschnitt 9). Stand: **Goldset v4** mit 101 Fragen (94 plus 7 ohne Thema aus Task 10.4): v1 mit 33 Fragen aus Task 3.1, ausgebaut in Task 4.5b auf 65 Fragen (v2, Endstand MVP, Spec 001, Abschnitt 6), ergänzt in Task 8.1 um 15 Fragen mit Person oder Zeitraum (v3, Spec 003, AK-19.1) und in Task 10.3 um 14 Fragen zum Korpus ab Dezember 2019 (v4, Spec 005, AK-24.2).
 
 ## Schema
 
@@ -14,11 +14,12 @@ Eine Zeile pro Frage, geprüft durch `parlrag.evals.GoldenItem`:
 
 | Feld | Bedeutung |
 |---|---|
-| `id` | `q01` bis `q94`, stabil; neue Fragen bekommen neue Nummern (v1: `q01` bis `q33`, v2: bis `q65`, v3: bis `q80`, v4: bis `q94`) |
+| `id` | `q01` bis `q101`, stabil; neue Fragen bekommen neue Nummern (v1: `q01` bis `q33`, v2: bis `q65`, v3: bis `q80`, v4: bis `q94`, Fragen ohne Thema aus Task 10.4: bis `q101`) |
 | `language` | Sprache der Frage, `de` oder `fr` |
 | `filters` | optional, wie in `parlrag search` bzw. `POST /ask`: `council`, `date_from`, `date_to`, `parl_group`, `speaker` |
 | `expected_source_ids` | erwartete Dokumente als `<source_type>:<source_id>`, also ein Votum (`transcript:<ID>`) oder ein Geschäftstext (`business:<ID>`), nie Chunks. Bei Geschäften gilt die ID für beide Sprachen |
 | `answerable` | `false` nur bei unbeantwortbaren Fragen; dann ohne Quellen |
+| `expected_topics` | nur bei `ohne-thema`: Geschäftsnummern (z. B. `25.041`), die in der Themenliste stehen müssen; leer, wenn die Person im Zeitraum nicht gesprochen hat. Fragen ohne Thema haben keine `expected_source_ids` |
 | `notes` | kurze Begründung, warum genau diese Quellen |
 
 ## Tags
@@ -35,8 +36,9 @@ Eine Zeile pro Frage, geprüft durch `parlrag.evals.GoldenItem`:
 | `person-zeit` | Frage nennt eine Person und/oder einen Zeitraum (Spec 003, US-19); darunter ein mehrdeutiger Name («Müller») und ein Name im Titel («Initiative Funiciello») | 31 (25 beantwortbar, 6 ausserhalb) |
 | `ausserhalb` | Zeitraum liegt ausserhalb des Datenbestands (Voten vom 2. Dezember 2019 bis 2. Oktober 2026); immer unbeantwortbar, erwartet ist der Hinweis `out_of_range` ohne LLM-Aufruf (AK-16.1) | 6 |
 | `legislatur-51` | beantwortbare Frage zu 2019 bis 2023 mit Zeitraum (Spec 005, AK-24.2), meist zu Themen, die auch später debattiert wurden, damit der Zeitraum über die richtige Quelle entscheidet | 14 (9 mit Person, 5 ohne; 5 Französisch) |
+| `ohne-thema` | Frage mit Person, aber ohne Thema (Spec 005, US-25); erwartet ist die Themenliste ohne LLM-Aufruf. Läuft nicht durch das Retrieval und nicht durch den Judge | 7 (2 Französisch, 1 ohne Zeitraum, 1 ohne Voten im Zeitraum) |
 
-Zusammensetzung: 57 beantwortbare Fragen auf Deutsch, 19 auf Französisch, 13 unbeantwortbare und 5 wertende. Die Fragen aus v2 verteilen sich über die Sessionen von Dezember 2023 bis Oktober 2026; mehrere beziehen sich nur auf Geschäftstexte. Die Fragen aus v4 (`legislatur-51`) betreffen Debatten von Dezember 2019 bis 2023, oft als Gegenstück zu einer bestehenden Frage mit anderem Jahr (z. B. Swisscoy 2020, 2023 und 2026). Die Fragen aus v3 betreffen meist Themen, zu denen dieselbe Person in mehreren Sessionen sprach (z. B. die jährliche Staatsrechnung), damit Person und Zeitraum über die richtige Quelle entscheiden.
+Zusammensetzung: 57 beantwortbare Fragen auf Deutsch, 19 auf Französisch, 13 unbeantwortbare, 5 wertende und 7 ohne Thema. Die Fragen aus v2 verteilen sich über die Sessionen von Dezember 2023 bis Oktober 2026; mehrere beziehen sich nur auf Geschäftstexte. Die Fragen aus v4 (`legislatur-51`) betreffen Debatten von Dezember 2019 bis 2023, oft als Gegenstück zu einer bestehenden Frage mit anderem Jahr (z. B. Swisscoy 2020, 2023 und 2026). Die Fragen aus v3 betreffen meist Themen, zu denen dieselbe Person in mehreren Sessionen sprach (z. B. die jährliche Staatsrechnung), damit Person und Zeitraum über die richtige Quelle entscheiden.
 
 ## Regeln
 
@@ -56,6 +58,8 @@ Die Fragen und Quellen hat Claude aus dem echten Korpus vorgeschlagen: Debatten 
 - **Neue Quellen (AK-24.3):** Alle beantwortbaren Fragen ohne Zeitangabe wurden auf ältere Voten geprüft. Bei 30 Fragen liegen ältere Voten unter den ersten 10 Treffern; nur bei q46 und q56 beantworten sie die Frage ebenso und sind ergänzt.
 - **Unverändert:** q32 (Sommerzeit) bleibt unbeantwortbar, obwohl der Korpus jetzt eine Antwort aus der Fragestunde 2021 enthält, damit die Smoke-Suite vergleichbar bleibt (AK-24.4); die Notiz nennt das Votum.
 - **Neu:** q81 bis q83 `ausserhalb` vor Dezember 2019, q84 bis q94 `legislatur-51`.
+
+**Fragen ohne Thema** (Task 10.4, q95 bis q101): Person mit Jahr, Session, Monat oder ohne Zeitraum, Deutsch und Französisch, eine Person ohne Voten im Zeitraum (Berset 2025). Erwartet sind je die drei Geschäfte mit den meisten Voten der Person im Zeitraum, aus der Datenbank bestimmt; die Notiz nennt Zahl der Themen und Voten.
 
 Ein einmaliger Abgleich mit der lokalen Datenbank hat bestätigt:
 

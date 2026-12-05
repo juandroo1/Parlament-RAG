@@ -1,4 +1,5 @@
-"""Ausgabe von `parlrag ask`: Antwort, Quellen (AK-2.1, AK-2.2), Verbrauch und Zeiten."""
+"""Ausgabe von `parlrag ask`: Antwort, Quellen (AK-2.1, AK-2.2), Verbrauch und Zeiten; bei einer
+Frage ohne Thema die Themenliste als Tabelle (Spec 005, AK-25.5)."""
 
 import json
 from typing import Any
@@ -6,6 +7,7 @@ from typing import Any
 from parlrag.generation.pipeline import AskResult
 from parlrag.llm import Usage
 from parlrag.query.formatting import detection_notes
+from parlrag.query.topics import Topic, TopicList
 from parlrag.retrieval.formatting import hit_metadata, snippet
 
 REASONS = {
@@ -62,6 +64,43 @@ def timing_line(result: AskResult, model_load_ms: float | None = None) -> str:
     return line
 
 
+def _topic_dates(topic: Topic) -> str:
+    first, last = topic.first_date, topic.last_date
+    if first == last:
+        return f"{first:%d.%m.%Y}"
+    return f"{first:%d.%m.%Y}–{last:%d.%m.%Y}"  # noqa: RUF001
+
+
+def topics_table(topics: TopicList) -> list[str]:
+    """Themen als Tabelle: Geschäft, Rat, Datum, Voten, Titel."""
+    rows = [
+        (topic.business_number, "/".join(topic.councils), _topic_dates(topic), str(topic.votes))
+        for topic in topics.topics
+    ]
+    header = ("Geschäft", "Rat", "Datum", "Voten")
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(4)]
+
+    def line(cells: tuple[str, str, str, str], title: str) -> str:
+        left = "  ".join(cell.ljust(width) for cell, width in zip(cells[:3], widths, strict=False))
+        return f"{left}  {cells[3].rjust(widths[3])}  {title}"
+
+    return [
+        line(header, "Titel"),
+        *(line(row, t.title) for row, t in zip(rows, topics.topics, strict=True)),
+    ]
+
+
+def _format_topics(result: AskResult, topics: TopicList, lines: list[str]) -> list[str]:
+    intro = result.answer.answer.split("\n", 1)[0]
+    lines += [intro]
+    if topics.topics:
+        lines += ["", *topics_table(topics)]
+        if topics.total_topics > len(topics.topics):
+            lines += [f"… und {topics.total_topics - len(topics.topics)} weitere Themen"]
+    timing = f"Themenliste {result.total_ms:.0f} ms (ohne Suche)"
+    return [*lines, "", "Kein LLM-Aufruf.", timing]
+
+
 def format_answer(result: AskResult, model_load_ms: float | None = None) -> str:
     answer = result.answer
     active = result.filters.model_dump(exclude_none=True, mode="json")
@@ -69,6 +108,8 @@ def format_answer(result: AskResult, model_load_ms: float | None = None) -> str:
     if active:
         header += " · Filter " + ", ".join(f"{key}={value}" for key, value in active.items())
     notes = _notes(result)
+    if result.topics is not None:
+        return "\n".join(_format_topics(result, result.topics, [header, *notes, ""]))
     lines = [header, *notes, "", answer.answer]
     if answer.insufficient_context:
         reason = reason_line(result)
@@ -164,6 +205,22 @@ def answer_payload(result: AskResult, model_load_ms: float | None = None) -> dic
         },
         "attempts": answer.attempts,
         "prompt_version": answer.prompt_version,
+        **_topic_payload(result.topics),
+    }
+
+
+def _topic_payload(topics: TopicList | None) -> dict[str, Any]:
+    """Dieselben Felder wie `POST /ask` (Spec 005, AK-25.5)."""
+    if topics is None:
+        return {"answer_type": "answer"}
+    return {
+        "answer_type": "topics",
+        "topics": [topic.model_dump(mode="json") for topic in topics.topics],
+        "total_topics": topics.total_topics,
+        "total_votes": topics.total_votes,
+        "speaker_span": (
+            topics.speaker_span.model_dump(mode="json") if topics.speaker_span else None
+        ),
     }
 
 

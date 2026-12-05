@@ -60,10 +60,11 @@ class DetectingRetriever:
         mode: SearchMode = "hybrid",
         top_n: int | None = None,
         detect: bool = True,
+        resolution: Resolution | None = None,
     ) -> SearchOutcome:
-        resolution = resolve(
-            query, filters, self.catalog(), self.today(), detection=self.enabled and detect
-        )
+        """`resolution`: schon aufgelöste Filter (Pipeline, Spec 005), sonst `resolve`."""
+        if resolution is None:
+            resolution = self.resolve(query, filters, detect=detect)
         if resolution.out_of_range:
             return SearchOutcome(hits=[], resolution=resolution)
         hits = self.retriever.search(query, resolution.filters, mode=mode, top_n=top_n)
@@ -83,10 +84,19 @@ class DetectingRetriever:
                     speaker_candidates=resolution.speaker_candidates,
                     coverage=resolution.coverage,
                     out_of_range=False,
+                    detection=resolution.detection,
                 ),
                 retried_without=("speaker",),
             )
         return SearchOutcome(hits=hits, resolution=resolution)
+
+    def resolve(
+        self, query: str, filters: SearchFilters | None = None, *, detect: bool = True
+    ) -> Resolution:
+        """Gesetzte und erkannte Filter zusammenführen, ohne zu suchen."""
+        return resolve(
+            query, filters, self.catalog(), self.today(), detection=self.enabled and detect
+        )
 
     def search(
         self,

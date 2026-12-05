@@ -529,3 +529,24 @@ def test_eval_cli_rejects_invalid_label_and_empty_selection(eval_env: dict[str, 
     assert empty.exit_code == 1
     assert "Keine Fragen" in empty.output
     assert not eval_env["results"].exists()
+
+
+def test_topic_questions_skip_the_retrieval() -> None:
+    """Spec 005: Fragen ohne Thema laufen nicht durch das Retrieval; allein (`--tag ohne-thema
+    --answers`) gibt es keine Retrieval-Metriken, aber keinen Fehler."""
+    topic = GoldenItem(
+        id="q95",
+        question="Was sagte Tamara Funiciello 2025?",
+        language="de",
+        expected_source_ids=(),
+        answerable=True,
+        tags=("ohne-thema",),
+        expected_topics=("25.041",),
+    )
+    retriever = FakeRetriever()
+    report = evaluate_retrieval([*GOLDEN, topic], retriever, "vector", clock=_clock())
+    assert [q.id for q in report.questions] == ["q01", "q02", "q04"]
+    assert report.skipped_unanswerable == 1 and "q95" not in report.similarities
+
+    only = evaluate_retrieval([topic], FakeRetriever(), "vector")
+    assert only.questions == [] and only.metrics == {} and only.subsets == {}

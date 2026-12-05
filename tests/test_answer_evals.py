@@ -343,6 +343,7 @@ def test_answer_metrics() -> None:
         "answered": 3,
         "refused": 1,
         "judged": 3,
+        "topic_lists": 0,
         "errors": 0,
         "judge_errors": 0,
     }
@@ -678,3 +679,92 @@ def test_eval_resume_rejects_other_configuration(cli_env: dict[str, Any]) -> Non
     assert result.exit_code == 1 and "answer_model" in result.output
     no_answers = runner.invoke(cli.app, ["eval", "--resume", str(path), *cli_env["args"]])
     assert no_answers.exit_code == 1 and "--resume braucht --answers" in no_answers.output
+
+
+# --- Fragen ohne Thema (Spec 005, Teilset `ohne-thema`) ---------------------------------------
+
+
+def _topic_item(id: str, question: str, topics: list[str]) -> GoldenItem:
+    return GoldenItem(
+        id=id,
+        question=question,
+        language="de",
+        expected_source_ids=(),
+        answerable=True,
+        tags=("ohne-thema",),
+        expected_topics=tuple(topics),
+    )
+
+
+class TopicPipeline:
+    """q90: Themenliste mit 24.001 und 24.002; q91: leere Liste; q92: normale Antwort."""
+
+    def ask(
+        self, question: str, filters: SearchFilters | None = None, *, mode: str | None = None
+    ) -> AskResult:
+        from parlrag.query.topics import SpeakerSpan, Topic, TopicList
+
+        def topic(number: str) -> Topic:
+            day = dt.date(2025, 3, 4)
+            return Topic(
+                business_number=number,
+                title="Titel",
+                councils=["NR"],
+                first_date=day,
+                last_date=day,
+                votes=1,
+                url="https://www.parlament.ch/v",
+            )
+
+        listed = {"Ohne Thema A?": ["24.001", "24.002"], "Ohne Thema B?": []}.get(question)
+        topics = (
+            None
+            if listed is None
+            else TopicList(
+                speaker="Rösti Albert",
+                topics=[topic(number) for number in listed],
+                total_topics=len(listed),
+                total_votes=len(listed),
+                speaker_span=None
+                if listed
+                else SpeakerSpan(first=dt.date(2023, 12, 4), last=dt.date(2024, 1, 1)),
+            )
+        )
+        answer = (
+            _answered("Rösti sprach zu Themen.", [])
+            if topics is None
+            else dataclasses.replace(
+                _answered("Albert Rösti sprach 2025 zu 2 Themen.", []), usage=None
+            )
+        )
+        return AskResult(
+            question=question,
+            filters=filters or SearchFilters(),
+            mode="vector",
+            answer=answer,
+            hits=[],
+            min_similarity=0.55,
+            retrieval_ms=10.0,
+            generation_ms=0.0,
+            topics=topics,
+        )
+
+
+def test_topic_questions_are_measured_without_judge() -> None:
+    items = [
+        _topic_item("q90", "Ohne Thema A?", ["24.001", "24.003"]),
+        _topic_item("q91", "Ohne Thema B?", []),
+        _topic_item("q92", "Ohne Thema C?", ["24.001"]),
+    ]
+    judge_llm = FakeJudgeLLM()
+    report = evaluate_answers(items, TopicPipeline(), Judge(judge_llm), "vector")
+    first, empty, missed = report.answers
+    assert first.answer_type == "topics" and first.topics == ["24.001", "24.002"]
+    assert first.topic_recall == 0.5 and first.topic_list_ok
+    assert empty.topic_list_ok and empty.topic_recall is None
+    assert missed.answer_type == "answer" and not missed.topic_list_ok
+    assert judge_llm.calls == []  # Fragen ohne Thema bewertet kein Judge
+    assert report.metrics["topic_list_rate"] == pytest.approx(2 / 3)
+    assert report.metrics["topic_recall"] == 0.5
+    assert "false_refusal_rate" not in report.metrics  # zählen nicht zu den Ablehnungen
+    assert report.counts["topic_lists"] == 2

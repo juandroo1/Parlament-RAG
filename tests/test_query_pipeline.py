@@ -15,6 +15,7 @@ from parlrag.query import Catalog, Speaker
 from parlrag.query.catalog import build_sessions
 from parlrag.query.resolve import EMPTY_CATALOG, CatalogCache, Coverage, resolve
 from parlrag.query.search import DetectingRetriever
+from parlrag.query.topics import SpeakerSpan, Topic, TopicList
 from parlrag.retrieval import SearchFilters, SearchHit
 from test_ask import HITS, SPEECH, VALID, FakeLLM, FakeRetriever
 
@@ -255,6 +256,125 @@ def test_answer_output_shows_detection_notes() -> None:
     assert "Gemeint? Müller Damian (RL, BE) · Müller Leo (M-E, BE)" in format_answer(ambiguous)
     outside = format_answer(pipeline.ask("Was sagte Funiciello 2022?"))
     assert "Grund: Zeitraum ausserhalb der Daten" in outside
+
+
+# --- Themenliste bei Fragen ohne Thema (Spec 005, US-25) -------------------------------------
+
+WOLF = Topic(
+    business_number="24.001",
+    title="Wolf. Regulierung",
+    councils=["NR", "SR"],
+    first_date=D(2025, 3, 4),
+    last_date=D(2025, 6, 10),
+    votes=4,
+    url="https://www.parlament.ch/votum1",
+)
+
+
+class FakeTopics:
+    def __init__(self, topics: list[Topic] | None = None) -> None:
+        self.topics = [WOLF] if topics is None else topics
+        self.calls: list[tuple[str, SearchFilters, str]] = []
+
+    def __call__(self, speaker: str, filters: SearchFilters, language: str) -> TopicList:
+        self.calls.append((speaker, filters, language))
+        return TopicList(
+            speaker=speaker,
+            topics=self.topics,
+            total_topics=len(self.topics),
+            total_votes=sum(topic.votes for topic in self.topics),
+            speaker_span=None if self.topics else SpeakerSpan(first=FIRST, last=D(2024, 6, 1)),
+        )
+
+
+def _topic_pipeline(
+    topics: list[Topic] | None = None,
+) -> tuple[AskPipeline, FakeRetriever, FakeLLM, FakeTopics]:
+    retriever = FakeRetriever(HITS)
+    llm = FakeLLM(VALID)
+    lister = FakeTopics(topics)
+    pipeline = AskPipeline(
+        _detecting(retriever), AnswerGenerator(llm), default_mode="vector", topics=lister
+    )
+    return pipeline, retriever, llm, lister
+
+
+def test_question_without_topic_gives_topics_without_search_and_llm() -> None:
+    """AK-25.1, AK-25.2: Person und Zeitraum, kein Thema → Themenliste, keine Suche, kein LLM."""
+    pipeline, retriever, llm, lister = _topic_pipeline()
+    result = pipeline.ask("Was sagte Bundesrat Rösti 2025?")
+    assert retriever.calls == [] and llm.calls == 0
+    assert lister.calls == [("Rösti Albert", year_2025(speaker="Rösti Albert"), "de")]
+    assert result.topics is not None and result.topics.topics == [WOLF]
+    assert result.hits == [] and result.detected == ("speaker", "date_from", "date_to")
+    answer = result.answer
+    assert not answer.insufficient_context and answer.usage is None and answer.sources == []
+    assert answer.answer.startswith("Albert Rösti sprach 2025 zu 1 Thema (4 Voten).")
+
+
+def test_set_speaker_without_topic_gives_topics_in_french() -> None:
+    pipeline, retriever, llm, lister = _topic_pipeline()
+    result = pipeline.ask("Qu'a-t-elle dit ?", SearchFilters(speaker="Funiciello Tamara"))
+    assert retriever.calls == [] and llm.calls == 0
+    assert lister.calls[0][2] == "fr"
+    assert result.answer.answer.startswith("Tamara Funiciello a pris la parole sur 1 sujet")
+
+
+def test_questions_with_topic_run_as_before() -> None:
+    """AK-25.3: Mit Thema wie bisher; ohne Person gibt es keine Themenliste (Nicht-Ziel)."""
+    pipeline, retriever, llm, lister = _topic_pipeline()
+    for question in ("Was sagte Bundesrat Rösti 2025 zum Winterstrom?", "Was wurde 2025 gesagt?"):
+        result = pipeline.ask(question)
+        assert result.topics is None
+    assert lister.calls == [] and llm.calls == 2 and len(retriever.calls) == 2
+
+
+def test_out_of_range_and_ambiguous_names_take_precedence() -> None:
+    """AK-25.2 (Hinweis «ausserhalb») und AK-25.4 (Auswahl bei mehrdeutigem Namen)."""
+    pipeline, _, _, lister = _topic_pipeline()
+    outside = pipeline.ask("Was sagte Tamara Funiciello 2022?")
+    assert outside.answer.insufficient_reason == "out_of_range" and outside.topics is None
+    ambiguous = pipeline.ask("Was sagte Müller 2025?")
+    assert ambiguous.topics is None and len(ambiguous.speaker_candidates) == 2
+    assert lister.calls == []
+
+
+def test_no_votes_in_period_names_the_span() -> None:
+    """AK-25.6."""
+    pipeline, _, llm, _ = _topic_pipeline(topics=[])
+    result = pipeline.ask("Was sagte Tamara Funiciello 2025?")
+    assert llm.calls == 0 and result.topics is not None and result.topics.topics == []
+    assert result.answer.answer == (
+        "Tamara Funiciello hat 2025 nicht gesprochen. Die Voten von Tamara Funiciello im Korpus "
+        "reichen vom 4. Dezember 2023 bis 1. Juni 2024."
+    )
+
+
+def test_without_topic_lister_the_pipeline_searches() -> None:
+    pipeline, retriever, llm = _pipeline(HITS)
+    result = pipeline.ask("Was sagte Bundesrat Rösti 2025?")
+    assert result.topics is None and llm.calls == 1 and len(retriever.calls) == 1
+
+
+def test_cli_output_shows_topics_as_table_and_json() -> None:
+    """AK-25.5: `parlrag ask` zeigt die Liste; `--json` mit denselben Feldern wie die API."""
+    pipeline, _, _, _ = _topic_pipeline()
+    result = pipeline.ask("Was sagte Bundesrat Rösti 2025?")
+    lines = format_answer(result).splitlines()
+    assert "Albert Rösti sprach 2025 zu 1 Thema (4 Voten). Die Themen:" in lines
+    assert lines[lines.index("Geschäft  Rat    Datum                  Voten  Titel") + 1] == (
+        "24.001    NR/SR  04.03.2025–10.06.2025      4  Wolf. Regulierung"  # noqa: RUF001
+    )
+    assert "Kein LLM-Aufruf." in lines
+    payload = answer_payload(result)
+    assert payload["answer_type"] == "topics"
+    assert payload["topics"] == [WOLF.model_dump(mode="json")]
+    assert (payload["total_topics"], payload["total_votes"], payload["speaker_span"]) == (
+        1,
+        4,
+        None,
+    )
+    assert answer_payload(pipeline.ask("Was sagte Rösti 2025 zum Wolf?"))["answer_type"] == "answer"
 
 
 # --- Katalog-Cache --------------------------------------------------------------------------

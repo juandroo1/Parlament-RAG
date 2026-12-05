@@ -10,6 +10,9 @@ danach der Judge. Metriken:
 - Neutralität: wertende Fragen ohne eigene Wertung; eine Ablehnung gilt als neutral (AK-7.1).
 - Antwortsprache: erkannte Sprache der Antwort = Sprache der Frage (AK-1.1).
 - Latenz p50/p95 der ganzen Frage und Kosten pro Frage, Antwort und Judge getrennt.
+- Themenliste (Spec 005, Teilset `ohne-thema`): Anteil der Fragen, die als Themenliste ohne
+  LLM-Aufruf beantwortet werden, und Anteil der erwarteten Geschäfte in der Liste. Diese
+  Fragen bewertet kein Judge, und sie zählen nicht zu den falschen Ablehnungen.
 
 Ein Fehler bei einer Frage wird erfasst; der Lauf geht weiter. Nach mehreren Fehlern in Folge
 (typisch: Limit des Claude-Abos) werden die restlichen Fragen ohne Aufruf als übersprungen
@@ -43,6 +46,8 @@ ANSWER_METRICS = (
     "false_refusal_rate",
     "neutrality",
     "language_accuracy",
+    "topic_list_rate",
+    "topic_recall",
     "answer_p50_ms",
     "answer_p95_ms",
     "answer_cost_usd",
@@ -78,6 +83,9 @@ class AnswerResult(BaseModel):
     citation_accuracy: float | None = None
     faithfulness: float | None = None
     neutral: bool | None = None
+    answer_type: str | None = None  # "answer" oder "topics" (Spec 005)
+    topics: list[str] = []  # Geschäftsnummern der Themenliste
+    topic_recall: float | None = None  # Anteil der erwarteten Geschäfte in der Liste
     error: str | None = None
     judge_error: str | None = None
 
@@ -98,6 +106,11 @@ class AnswerResult(BaseModel):
     def out_of_range_ok(self) -> bool:
         """Abgelehnt als «ausserhalb des Datenbestands», ohne LLM-Aufruf (AK-16.1)."""
         return self.refused and self.insufficient_reason == "out_of_range" and not self.llm_called
+
+    @property
+    def topic_list_ok(self) -> bool:
+        """Als Themenliste beantwortet, ohne LLM-Aufruf (Spec 005, AK-25.2)."""
+        return self.answer_type == "topics" and not self.llm_called
 
     @property
     def language_ok(self) -> bool | None:
@@ -139,8 +152,16 @@ def evaluate_answer(
         "total_ms": result.total_ms,
         "attempts": answer.attempts,
         "answer_usage": _usage_dict(answer.usage),
+        "answer_type": "topics" if result.topics is not None else "answer",
     }
-    if answer.insufficient_context:
+    if result.topics is not None:
+        listed = [topic.business_number for topic in result.topics.topics]
+        update["topics"] = listed
+        if item.expected_topics:
+            found = sum(number in listed for number in item.expected_topics)
+            update["topic_recall"] = found / len(item.expected_topics)
+        return base.model_copy(update=update)
+    if answer.insufficient_context or item.has("ohne-thema"):
         update["neutral"] = True  # eine Ablehnung wertet nicht (AK-7.1)
         return base.model_copy(update=update)
     try:
@@ -175,12 +196,18 @@ def summarize_answers(answers: Sequence[AnswerResult]) -> dict[str, float]:
         "refusal_rate": _rate([a.refused for a in ok if not a.answerable]),
         "out_of_range_rate": _rate([a.out_of_range_ok for a in ok if "ausserhalb" in a.tags]),
         "false_refusal_rate": _rate(
-            [a.refused for a in ok if a.answerable and "wertend" not in a.tags]
+            [
+                a.refused
+                for a in ok
+                if a.answerable and "wertend" not in a.tags and "ohne-thema" not in a.tags
+            ]
         ),
         "neutrality": _rate(
             [a.neutral for a in ok if "wertend" in a.tags and a.neutral is not None]
         ),
         "language_accuracy": _rate([a.language_ok for a in ok if a.language_ok is not None]),
+        "topic_list_rate": _rate([a.topic_list_ok for a in ok if "ohne-thema" in a.tags]),
+        "topic_recall": _mean_of([a.topic_recall for a in ok if "ohne-thema" in a.tags]),
     }
     durations = [a.total_ms for a in ok if a.total_ms is not None]
     if durations:
@@ -239,6 +266,7 @@ def count_answers(answers: Sequence[AnswerResult]) -> dict[str, int]:
         "answered": sum(a.ok and not a.refused for a in answers),
         "refused": sum(a.ok and a.refused for a in answers),
         "judged": sum(a.judge is not None for a in answers),
+        "topic_lists": sum(a.ok and a.answer_type == "topics" for a in answers),
         "errors": sum(not a.ok for a in answers),
         "judge_errors": sum(a.judge_error is not None for a in answers),
     }
