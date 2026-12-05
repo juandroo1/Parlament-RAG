@@ -1,7 +1,8 @@
 """Erkennung von Person und Zeitraum (Task 8.3; Spec 003, AK-17.1, AK-17.3, AK-17.6).
 
 Ohne Datenbank und ohne Netz: Der Katalog kommt aus `tests/fixtures/catalog.json`, einem Export
-der lokalen Datenbank (Korpus bis 2026-10-02, 276 Personen, 15 Sessionen).
+der lokalen Datenbank (Korpus v2 vom 2. Dezember 2019 bis 2. Oktober 2026, 356 Personen,
+37 Sessionen; bis Task 10.3: ab 4. Dezember 2023, 276 Personen, 15 Sessionen).
 """
 
 import datetime as dt
@@ -62,15 +63,16 @@ def candidates(question: str) -> list[str]:
 
 
 def test_catalog_fixture_has_all_sessions_with_kind_and_year() -> None:
-    assert (CATALOG.first, CATALOG.last) == (D(2023, 12, 4), D(2026, 10, 2))
-    assert len(CATALOG.speakers) == 276
+    assert (CATALOG.first, CATALOG.last) == (D(2019, 12, 2), D(2026, 10, 2))
+    assert len(CATALOG.speakers) == 356
+    assert len(CATALOG.sessions) == 37
     kinds = [(s.kind, s.year) for s in CATALOG.sessions]
     assert kinds[:5] == [
-        ("winter", 2023),
-        ("spring", 2024),
-        ("special", 2024),
-        ("summer", 2024),
-        ("autumn", 2024),
+        ("winter", 2019),
+        ("spring", 2020),
+        ("special", 2020),  # ausserordentliche Session Mai 2020 (BernExpo)
+        ("summer", 2020),
+        ("autumn", 2020),
     ]
     assert kinds[-1] == ("autumn", 2026)  # 14.9. bis 2.10.2026: Mitte im September
     assert CATALOG.last_session is not None and CATALOG.last_session.id == 5215
@@ -136,11 +138,11 @@ YEAR_2024 = (D(2024, 1, 1), D(2024, 12, 31))
         ("Was sagte der Rat in der letzten Session?", (D(2026, 9, 14), D(2026, 10, 2))),
         ("Qu'a dit le Conseil lors de la dernière session ?", (D(2026, 9, 14), D(2026, 10, 2))),
         # Session ausserhalb der Daten: Kalendermonat, auch in der Zukunft
-        ("Was beschloss der Ständerat in der Herbstsession 2022?", (D(2022, 9, 1), D(2022, 9, 30))),
+        ("Was beschloss der Ständerat in der Herbstsession 2018?", (D(2018, 9, 1), D(2018, 9, 30))),
         ("Was sagte Pfister in der Frühjahrssession 2027?", (D(2027, 3, 1), D(2027, 3, 31))),
         (
-            "Qu'a dit le Conseil lors de la session d'hiver 2021 ?",
-            (D(2021, 12, 1), D(2021, 12, 31)),
+            "Qu'a dit le Conseil lors de la session d'hiver 2018 ?",
+            (D(2018, 12, 1), D(2018, 12, 31)),
         ),
         # Bereiche
         ("Was sagte Keller-Sutter seit 2025 zur Rechnung?", (D(2025, 1, 1), None)),
@@ -234,7 +236,7 @@ def test_person_is_detected(question: str, expected: str) -> None:
         "Was sagte der Bundesrat zur Lage der Fischer?",  # Artikel: Nomen
         "Welche Massnahmen gibt es für Fischer?",  # kein Signal
         "Ist der Zuwachs stark gestiegen?",  # klein geschrieben
-        "Was sagte Bundesrat Ueli Maurer zur STAF?",  # nicht im Korpus
+        "Was sagte Bundesrätin Doris Leuthard zur Energiestrategie?",  # nicht im Korpus
         "Was wurde im Nationalrat zur Initiative Funiciello gesagt?",  # Titel
         "Was verlangt die Motion Funiciello Tamara?",  # Titel mit Vor- und Nachname
         "Qu'a-t-on dit de l'initiative parlementaire Funiciello ?",
@@ -291,6 +293,7 @@ GOLDEN_EXPECTED: dict[str, dict[str, object]] = {
     "q24": {P: "Baume-Schneider Elisabeth"},
     "q25": {P: "Parmelin Guy"},
     "q29": {Z: (D(2026, 12, 1), D(2026, 12, 31))},  # Wintersession 2026, nach den Daten
+    "q31": {P: "Maurer Ueli"},  # seit Korpus v2 im Katalog
     "q37": {P: "Jans Beat"},
     "q42": {P: "Cassis Ignazio"},
     "q43": {P: "Parmelin Guy"},
@@ -320,9 +323,25 @@ GOLDEN_EXPECTED: dict[str, dict[str, object]] = {
     "q75": {P: "Funiciello Tamara"},
     "q76": {P: "Amaudruz Céline"},
     "q77": {P: "Funiciello Tamara", Z: (D(2022, 1, 1), D(2022, 12, 31))},
-    "q78": {Z: (D(2022, 3, 1), D(2022, 3, 31))},
-    "q79": {Z: (D(2021, 12, 1), D(2021, 12, 31))},  # «budget 2022» ist ein Titel
+    "q78": {P: "Keller-Sutter Karin", Z: (D(2022, 3, 1), D(2022, 3, 31))},
+    # «budget 2022» ist ein Titel; die Wintersession 2021 liegt seit Korpus v2 in den Daten
+    "q79": {P: "Maurer Ueli", Z: (D(2021, 11, 29), D(2021, 12, 17))},
     "q80": {P: "Pfister Martin", Z: (D(2027, 3, 1), D(2027, 3, 31))},
+    # Goldset v4 (Spec 005, Task 10.3)
+    "q81": {P: "Maurer Ueli", Z: (D(2018, 1, 1), D(2018, 12, 31))},
+    "q82": {Z: (D(2019, 9, 1), D(2019, 9, 30))},  # Herbstsession 2019: Kalendermonat
+    "q83": {P: "Sommaruga Simonetta", Z: (D(2017, 1, 1), D(2017, 12, 31))},  # «2050»: Titel
+    "q84": {P: "Keller-Sutter Karin", Z: (D(2023, 4, 1), D(2023, 4, 30))},
+    "q85": {P: "Keller-Sutter Karin", Z: (D(2022, 3, 1), D(2022, 3, 31))},
+    "q86": {P: "Rösti Albert", Z: (D(2023, 6, 1), D(2023, 6, 30))},
+    "q87": {P: "Cassis Ignazio", Z: (D(2022, 2, 1), D(2022, 2, 28))},
+    "q88": {P: "Sommaruga Simonetta", Z: (D(2022, 6, 1), D(2022, 6, 30))},
+    "q89": {P: "Parmelin Guy", Z: (D(2021, 3, 1), D(2021, 3, 31))},
+    "q90": {Z: (D(2020, 1, 1), D(2020, 12, 31))},
+    "q91": {Z: (D(2022, 2, 1), D(2022, 2, 28))},
+    "q92": {Z: (D(2021, 3, 1), D(2021, 3, 31))},
+    "q93": {Z: (D(2019, 12, 1), D(2019, 12, 31))},  # erster Monat des Korpus
+    "q94": {Z: (D(2023, 1, 1), D(2023, 12, 31))},
 }
 
 GOLDEN = load_golden(REPO_ROOT / "evals/datasets/golden.jsonl")
@@ -337,6 +356,21 @@ def test_detection_on_goldset(item: GoldenItem) -> None:
     got = None if found.period is None else (found.period.date_from, found.period.date_to)
     assert got == expected.get(Z)
     assert found.title_mention == expected.get(T, False)
+
+
+def test_legislature_51_questions_with_and_without_person() -> None:
+    """Spec 005, AK-24.2: Teilset `legislatur-51` mit und ohne Person, jede mit Zeitraum."""
+    subset = [item for item in GOLDEN if item.has("legislatur-51")]
+    with_person = [item for item in subset if P in GOLDEN_EXPECTED[item.id]]
+    assert with_person and len(with_person) < len(subset)
+    assert all(Z in GOLDEN_EXPECTED[item.id] for item in subset)
+    assert CATALOG.first is not None
+    for item in subset:
+        found = GOLDEN_EXPECTED[item.id][Z]
+        assert isinstance(found, tuple), item.id
+        date_from, date_to = found
+        assert isinstance(date_from, dt.date) and isinstance(date_to, dt.date), item.id
+        assert CATALOG.first <= date_to and date_from <= D(2023, 12, 3), item.id
 
 
 def test_every_person_time_question_is_detected() -> None:
