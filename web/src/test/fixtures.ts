@@ -173,3 +173,58 @@ export function apiMock(...answers: AskResponse[]) {
     });
   });
 }
+
+// Spec 005: Themen einer Person bei einer Frage ohne Thema
+export const TOPICS: AskResponse = {
+  ...OUT_OF_RANGE,
+  answer:
+    "Tamara Funiciello sprach 2025 zu 17 Themen (40 Voten). Die häufigsten: …",
+  insufficient_context: false,
+  insufficient_reason: null,
+  coverage: null,
+  filters: applied(
+    {
+      speaker: "Funiciello Tamara",
+      date_from: "2025-01-01",
+      date_to: "2025-12-31",
+    },
+    ["speaker", "date_from", "date_to"],
+  ),
+  answer_type: "topics",
+  topics: [
+    {
+      business_number: "25.041",
+      title: "Voranschlag 2026",
+      councils: ["NR"],
+      first_date: "2025-12-04",
+      last_date: "2025-12-18",
+      votes: 26,
+      url: "https://www.parlament.ch/votum-budget",
+    },
+    {
+      business_number: "19.433",
+      title: "StGB-Tatbestände mit Stalking ergänzen",
+      councils: ["NR", "SR"],
+      first_date: "2025-03-10",
+      last_date: "2025-03-10",
+      votes: 1,
+      url: "https://www.parlament.ch/votum-stalking",
+    },
+  ],
+  total_topics: 17,
+  total_votes: 40,
+  speaker_span: null,
+};
+
+export const NO_VOTES: AskResponse = {
+  ...TOPICS,
+  answer: "Alain Berset hat 2025 nicht gesprochen.",
+  filters: applied(
+    { speaker: "Berset Alain", date_from: "2025-01-01", date_to: "2025-12-31" },
+    ["speaker", "date_from", "date_to"],
+  ),
+  topics: [],
+  total_topics: 0,
+  total_votes: 0,
+  speaker_span: { first: "2019-12-04", last: "2023-12-21" },
+};

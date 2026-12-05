@@ -3,10 +3,13 @@ import type { Source, Usage } from "./api";
 import { SPEECH } from "./test/fixtures";
 import {
   citationRuns,
+  dateSpan,
+  displayName,
   fold,
   formatDate,
   longDate,
   periodLabel,
+  periodPhrase,
   speakerLabel,
   snippet,
   sourceContext,
@@ -183,7 +186,9 @@ describe("Zeitraum und Personen (Spec 003)", () => {
     expect(periodLabel("2025-03-01", "2025-03-31")).toBe("März 2025");
     expect(periodLabel("2025-03-01", "2025-03-31", fr)).toBe("mars 2025");
     expect(periodLabel("2024-02-01", "2024-02-29")).toBe("Februar 2024"); // Schaltjahr
-    expect(periodLabel("2026-09-14", "2026-10-02")).toBe("14.09.2026–02.10.2026");
+    expect(periodLabel("2026-09-14", "2026-10-02")).toBe(
+      "14.09.2026–02.10.2026",
+    );
     expect(periodLabel("2025-01-01", null)).toBe("seit 01.01.2025");
     expect(periodLabel(null, "2024-12-31", fr)).toBe("jusqu’au 31.12.2024");
   });
@@ -202,5 +207,52 @@ describe("Zeitraum und Personen (Spec 003)", () => {
 
   it("vergleicht ohne Akzente und Grossschreibung", () => {
     expect(fold("Rösti Céline")).toBe("rosti celine");
+  });
+});
+
+describe("Themenliste (Spec 005)", () => {
+  it("displayName stellt den Vornamen voran", () => {
+    expect(displayName("Funiciello Tamara")).toBe("Tamara Funiciello");
+    expect(displayName("Keller-Sutter Karin")).toBe("Karin Keller-Sutter");
+    expect(displayName("Bregy Philipp Matthias")).toBe(
+      "Matthias Bregy Philipp",
+    );
+    expect(displayName("Rösti")).toBe("Rösti");
+  });
+
+  it("periodPhrase für Jahr, Monat, Bereich und offene Grenzen", () => {
+    expect(periodPhrase("2025-01-01", "2025-12-31")).toBe("2025");
+    expect(periodPhrase("2022-03-01", "2022-03-31")).toBe("im März 2022");
+    expect(periodPhrase("2025-09-08", "2025-09-26")).toBe(
+      "vom 8. September 2025 bis 26. September 2025",
+    );
+    expect(periodPhrase("2024-01-01", null)).toBe("seit 1. Januar 2024");
+    expect(periodPhrase(null, "2021-06-30")).toBe("bis 30. Juni 2021");
+    expect(periodPhrase(null, undefined)).toBe("");
+  });
+
+  it("periodPhrase auf Französisch", () => {
+    expect(periodPhrase("2025-01-01", "2025-12-31", fr)).toBe("en 2025");
+    expect(periodPhrase("2022-03-01", "2022-03-31", fr)).toBe("en mars 2022");
+    expect(periodPhrase("2025-09-08", "2025-09-26", fr)).toBe(
+      "du 8 septembre 2025 au 26 septembre 2025",
+    );
+    expect(periodPhrase("2024-01-01", null, fr)).toBe(
+      "depuis le 1 janvier 2024",
+    );
+  });
+
+  it("dateSpan kurz, ein Tag ohne Bereich", () => {
+    expect(dateSpan("2025-03-10", "2025-03-10")).toBe("10.03.2025");
+    expect(dateSpan("2025-12-04", "2025-12-18")).toBe("04.12.2025–18.12.2025");
+  });
+
+  it("französisch elidiert «de» vor Vokal", () => {
+    expect(fr.detected.speaker("Amaudruz Céline")).toBe(
+      "Interventions d’Amaudruz Céline",
+    );
+    expect(fr.detected.speaker("Funiciello Tamara")).toBe(
+      "Interventions de Funiciello Tamara",
+    );
   });
 });
