@@ -405,8 +405,9 @@ def render_markdown(run: EvalRun, previous: EvalRun | None) -> str:
         ("Metrik", "Wert", "Vorlauf", "Δ"),
         metric_rows(run.metrics, previous.metrics if previous else None),
     )
-    lines += ["", "## Teilsets", ""]
-    lines += _table(SUBSET_HEADER, subset_rows(run, previous))
+    if run.subsets:  # ohne Retrieval (nur Fragen ohne Thema) gibt es keine Teilsets
+        lines += ["", "## Teilsets", ""]
+        lines += _table(SUBSET_HEADER, subset_rows(run, previous))
     if run.threshold:
         lines += ["", "## Schwelle für «keine ausreichende Grundlage»", ""]
         lines += [threshold_summary(run.threshold), ""]
