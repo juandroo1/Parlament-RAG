@@ -20,7 +20,7 @@ Die Werte stehen fest in `docker-compose.prod.yml`, damit eine aus `.env.example
 
 Das Ausgabenlimit in der Console ist die zweite Sicherung: Es greift auch dann, wenn in der App etwas schiefgeht.
 
-Der Server braucht rund 15 GB Speicher (Images, Datenbank 1,7 GB, Embedding-Modell rund 4 GB).
+Der Server braucht rund 20 GB Speicher (Images rund 3 GB, Datenbank 4 GB, Embedding-Modell rund 4 GB, dazu Build-Cache); während eines Restores kommen Dump und Kopie im Container dazu (je rund 1,4 GB).
 
 Die Console bietet für die Kosten zwei weitere Grenzen: Guthaben vorausbezahlen und das automatische Nachladen ausgeschaltet lassen, dazu das Ausgabenlimit im Workspace der Demo.
 
@@ -81,12 +81,13 @@ Modell, Budget und Rate-Limit setzt `docker-compose.prod.yml`; sie gehören nich
 
 ## 4. Daten übertragen
 
-Statt auf dem Server rund 17 Stunden neu zu indexieren, kommt die fertige Datenbank als Dump (rund 600 MB) hinüber.
+Statt auf dem Server rund 40 Stunden neu zu indexieren (so lange brauchte der Index lokal), kommt die fertige Datenbank als Dump (rund 1,4 GB) hinüber.
 
 Lokal (Datenbank im Container läuft):
 
 ```bash
-scripts/db_transfer.sh dump                      # schreibt data/parlrag.dump (rund 1,5 Minuten)
+scripts/db_transfer.sh dump                      # schreibt data/parlrag.dump (rund 3 Minuten)
+sha256sum data/parlrag.dump | cut -c1-16         # Prüfsumme notieren
 scp data/parlrag.dump deploy@<server-ip>:Parlament-RAG/data/
 ```
 
@@ -94,21 +95,23 @@ Auf dem Server:
 
 ```bash
 mkdir -p data
+sha256sum data/parlrag.dump | cut -c1-16         # muss mit der Prüfsumme von oben übereinstimmen
 docker compose up -d --wait db
-scripts/db_transfer.sh restore                   # rund 3 Minuten, zeigt am Schluss 42'515 Dokumente
+scripts/db_transfer.sh restore                   # einige Minuten, zeigt am Schluss 97'407 Dokumente und 243'470 Chunks
+rm data/parlrag.dump                             # nach der Prüfung der Demo
 ```
 
-`restore` bricht ab, wenn die Datenbank schon Dokumente enthält; mit `FORCE=1` wird sie ersetzt.
+`restore` bricht ab, wenn die Datenbank schon Dokumente enthält; mit `FORCE=1` wird sie ersetzt. Bei einem Update der Daten (wie in Task 10.6 mit dem Korpus ab 2019) zuerst `docker compose stop app web caddy`, dann `FORCE=1 scripts/db_transfer.sh restore` und danach `docker compose up -d --build --wait --wait-timeout 300`; die Demo ist dabei rund 10 Minuten nicht erreichbar.
 
 ## 5. Starten und prüfen
 
 ```bash
 docker compose up -d --build --wait --wait-timeout 300
 docker compose ps                                # db, app, web und caddy "healthy"
-docker compose exec app parlrag search "Test" --top 1   # lädt das Embedding-Modell vorab
+docker compose exec app parlrag search "Test" --top 1   # prüft die Suche; lädt das Modell in den Cache
 ```
 
-Danach unter `https://<DEMO_DOMAIN>` eine Frage stellen. Beim ersten Start lädt Caddy das Zertifikat; das dauert einige Sekunden. Die Domain muss dann schon auf den Server zeigen. Der erste Build dauert je nach Server 5 bis 15 Minuten.
+Danach unter `https://<DEMO_DOMAIN>` eine Frage stellen. Die API lädt das Embedding-Modell erst bei der ersten Frage, die sucht (rund 12 s); `parlrag search` mit `exec` läuft in einem eigenen Prozess und wärmt die API nicht vor. Auch der Vektor-Index (1,9 GB) muss nach einem Neustart erst in den Cache: Die ersten Suchen dauern bis rund 3 s, danach rund 0,7 s. Beim ersten Start lädt Caddy das Zertifikat; das dauert einige Sekunden. Die Domain muss dann schon auf den Server zeigen. Der erste Build dauert je nach Server 5 bis 15 Minuten.
 
 Kontrolle im Betrieb:
 

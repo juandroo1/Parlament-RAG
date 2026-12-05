@@ -1,6 +1,6 @@
 # Spec 005 – Daten ab 2019 und Themen einer Person
 
-Status: Freigegeben · Version 1.0
+Status: Umgesetzt · Version 1.0
 
 Baut auf [Spec 001](../001-frag-das-parlament/spec.md), [Spec 003](../003-person-und-zeitraum/spec.md) und [Spec 004](../004-mcp-server/spec.md) auf. Architektur, Leitplanken und alle Akzeptanzkriterien gelten weiter. User Stories und Akzeptanzkriterien sind fortlaufend nummeriert (ab US-23), Tasks als Phase 10 (10.x).
 

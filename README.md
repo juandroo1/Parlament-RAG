@@ -12,10 +12,10 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 
 <p>
   <img src="docs/screenshot-dark.png" alt="Web-UI dunkel, auf Französisch: dieselbe Frage auf Französisch mit den erkannten Filtern, Antwort mit Quellen" width="62%">
-  <img src="docs/screenshot-mobile.png" alt="Web-UI auf dem Handy: Frage zu 2022 mit dem Hinweis, dass die Voten vom 4. Dezember 2023 bis 2. Oktober 2026 reichen, ohne KI-Aufruf" width="30%">
+  <img src="docs/screenshot-mobile.png" alt="Web-UI auf dem Handy: «Was sagte Tamara Funiciello 2025?» ohne Thema, darum die Liste der Themen, zu denen sie 2025 sprach, direkt aus der Datenbank und ohne KI" width="30%">
 </p>
 
-*Echte Antworten der öffentlichen Demo (Claude Haiku 5.5), aufgenommen am 18. November 2026.*
+*Echte Antworten der öffentlichen Demo (Claude Haiku 5.5), aufgenommen am 3. Dezember 2026; die Themenliste auf dem Handy am 5. Dezember 2026.*
 
 ## Inhalt
 
@@ -37,13 +37,13 @@ RAG-Anwendung, die Fragen zu Debatten und Geschäften des Schweizer Bundesparlam
 
 - **Korpus:** 97'407 Dokumente (Voten und Geschäftstexte, DE und FR) aus 37 Sessionen von Dezember 2019 bis Oktober 2026 (51. und 52. Legislatur), 243'470 Chunks.
 - **Suche:** Vektorsuche mit dem lokalen, mehrsprachigen Modell bge-m3 in Postgres mit pgvector. Filter nach Rat, Zeitraum, Fraktion und Person wirken schon in der Datenbank. Eine deutsche Frage findet auch französische Voten.
-- **Person und Zeitraum aus der Frage:** «Was sagte Bundesrat Rösti 2025 zum Wolf?» sucht in seinen Voten von 2025, ohne zusätzlichen LLM-Aufruf. Liegt der Zeitraum ausserhalb der Daten, sagt das System das sofort.
+- **Person und Zeitraum aus der Frage:** «Was sagte Bundesrat Rösti 2025 zum Wolf?» sucht in seinen Voten von 2025, ohne zusätzlichen LLM-Aufruf. Liegt der Zeitraum ausserhalb der Daten, sagt das System das sofort. Fehlt das Thema («Was sagte Tamara Funiciello 2025?»), zeigt es die Themen der Person im Zeitraum, direkt aus der Datenbank; ein Klick stellt die Frage zum Thema.
 - **Antworten:** Claude Sonnet 5.5 antwortet in der Sprache der Frage und belegt jede Aussage mit [n]. Der Server ordnet die Nummern den Quellen zu, erfundene Quellen sind technisch ausgeschlossen. Reichen die Quellen nicht, sagt das System das klar.
 - **Qualität:** 94 von Hand geprüfte Fragen. Recall@10 0.823 (0.929 bei Fragen zu 2019 bis 2023), Zitiergenauigkeit 0.966, Faithfulness 0.974, Neutralität bei wertenden Fragen 1.00, Ablehnungsquote bei unbeantwortbaren Fragen 0.85 bei 0.026 falschen Ablehnungen; Fragen ausserhalb des Datenbestands zu 100 % ohne LLM-Aufruf erkannt.
 - **Experimente:** 4 Suchverfahren, 4 Index-Varianten und 4 Sprachmodelle gemessen und entschieden, jeder Lauf mit Git-SHA unter [`evals/results/`](evals/results/).
 - **Oberfläche:** Deutsch und Französisch umschaltbar, heller und dunkler Modus, für Handy und Desktop, mit einem kurzen Bereich «So funktioniert's». Barrierefrei geprüft mit axe; Lighthouse mobil 100/100/100/100 (Performance, Accessibility, Best Practices, SEO).
 - **Für Agenten:** MCP-Server unter `/mcp` mit Suche, Volltext und Geschäften, ohne LLM; genutzt vom Multi-Agent-System Weibel.
-- **Engineering:** Docker Compose mit drei Services (`db`, `app`, `web`), CI mit Lint, Typen, rund 760 Python- und 180 Web-Tests und Smoke-Test des Stacks; Spec-driven Development mit Entscheidungsprotokoll.
+- **Engineering:** Docker Compose mit drei Services (`db`, `app`, `web`), CI mit Lint, Typen, rund 850 Python- und 200 Web-Tests und Smoke-Test des Stacks; Spec-driven Development mit Entscheidungsprotokoll.
 
 ## Architektur
 
@@ -124,6 +124,8 @@ Recall@10 heisst: Anteil der erwarteten Quellen, die unter den ersten 10 gefunde
 **Prüfung des Judge:** 51 Urteile zu 7 Antworten (≈ 10 %) wurden gegen den Wortlaut der Quellen geprüft; 47 bestätigt, Übereinstimmung 92 % (`evals/results/2026-11-14_a201a9c_judge-check.md`). Die Prüfung hat Claude Opus 5.5 vorgenommen und Sandro freigegeben; eine unabhängige Prüfung jedes Urteils von Hand steht noch aus. Der Judge war eher zu nachsichtig bei Sinnverschiebungen, die beiden Antwort-Metriken sind deshalb eher leicht überschätzt.
 
 **Erweiterter Korpus (Spec 005):** Seit Task 10.2 enthält der Korpus auch die 51. Legislatur ab Dezember 2019. Das Goldset v4 (Task 10.3) ergänzt 11 Fragen zu 2019 bis 2023 und 3 Fragen vor Dezember 2019; q77 bis q79 und q31 lagen vorher ausserhalb des Korpus und sind jetzt beantwortbar. Die Suche findet die neuen Fragen gut (Recall@10 0.929); dabei hilft die Erkennung von Jahr oder Session, denn mehrere Fragen haben ein Gegenstück mit anderem Jahr, etwa die Swisscoy-Verlängerungen von 2020, 2023 und 2026. Auf den 66 bisherigen beantwortbaren Fragen sinkt Recall@10 von 0.840 auf 0.813: Bei q08, q38 und q57 ohne Zeitangabe stehen ältere Voten zum selben Thema, aber zu einem anderen Geschäft oder aus dem anderen Rat, vor den erwarteten Quellen. Wo ältere Voten eine Frage ebenso beantworten, sind sie als Quelle ergänzt (q46, q56). Die Ablehnungsquote sinkt, weil die Smoke-Frage q32 zur Sommerzeit unverändert als unbeantwortbar zählt, damit die Smoke-Suite vergleichbar bleibt: Der Korpus enthält jetzt die Antwort des Bundesrates aus der Fragestunde 2021, und das System beantwortet die Frage korrekt mit «nein, nicht vorgeschlagen». Ohne q32 läge die Quote bei 0.92 (11 von 12). Falsch abgelehnt werden q31 (Maurer erwähnt die STAF nur nebenbei, die Suche findet diese Stellen nicht) und q88 (beste Ähnlichkeit 0.544, knapp unter der Schwelle 0.55).
+
+**Demo mit dem erweiterten Korpus (Task 10.6, 5. Dezember 2026):** Die Datenbank kam als Dump (1,4 GB) auf den Server; dort sind es 97'407 Dokumente, 243'470 Chunks und 4,0 GB (vorher 1,8 GB). Der Server (8 GB RAM) hat danach 5,9 GB verfügbar. Von aussen geprüft: Health ok; «Was sagte Ueli Maurer 2018?» erhält ohne LLM den Hinweis, dass die Voten vom 2. Dezember 2019 bis 2. Oktober 2026 reichen; die Themenlisten für Funiciello 2025, Amaudruz 2024 (französisch) und Berset 2025 (keine Voten, Zeitraum 2019 bis 2023) kommen ohne LLM in 0,1 bis 0,5 s; «Was sagte Bundesrat Maurer im März 2021 zu den Härtefallhilfen?» beantwortet Haiku 5.5 mit fünf Voten zu 21.016 für 0.0015 USD. Die Suche dauert auf dem Server rund 0,7 s, nach einem Neustart bis rund 3 s, bis der Vektor-Index im Cache liegt. Lighthouse mobil (13.6.0, Edge headless, je drei Läufe): hell und dunkel 100 in allen vier Kategorien (ein Lauf Performance 99).
 
 ### Experimente
 
@@ -218,7 +220,8 @@ Fragen ohne ausreichende Grundlage unter der Schwelle kosten nichts, weil sie da
 |---|---|
 | Suche (ganzer Korpus, CPU) | p50 0.15 s, p95 0.5 s (243'470 Chunks, nur Retrieval; direkt nach einem Neustart der Datenbank bis rund 0.9 s, bis der Index im Cache liegt) |
 | Antwort mit Sonnet über das Abo | p50 6.4 s, p95 12.5 s (inklusive rund 1,5 s Start der CLI) |
-| Erste Anfrage nach dem Start | rund 7 s zusätzlich (Embedding-Modell lädt) |
+| Erste Anfrage nach dem Start | rund 7 s zusätzlich (Embedding-Modell lädt); auf dem Server der Demo rund 12 s |
+| Suche auf dem Server der Demo (4 vCPU, 8 GB) | rund 0.7 s inklusive Einbetten der Frage; nach einem Neustart bis rund 3 s, bis der Vektor-Index im Cache liegt |
 
 **Infrastruktur:** Der volle Index braucht auf der CPU rund 42 Stunden (1,6 Chunks/s), eine Session rund 1,5 Stunden. Die Erweiterung um die 51. Legislatur (55'480 neue oder geänderte Dokumente, 143'222 Chunks) lief in zwei Etappen rund 25 Stunden. Die Datenbank belegt danach 4,0 GB, davon 1,9 GB für den Vektor-Index (HNSW), das Embedding-Modell rund 4 GB im Volume `hf-cache`. Beim Einbetten braucht der Container rund 4 GB Arbeitsspeicher.
 
@@ -486,7 +489,7 @@ Das Projekt folgt **Spec-driven Development**. Die Quelle der Wahrheit liegt in 
 - [`plan.md`](specs/001-frag-das-parlament/plan.md): Architektur, Stack, Datenmodell, Eval-Konzept und das Entscheidungsprotokoll
 - [`tasks.md`](specs/001-frag-das-parlament/tasks.md): Umsetzungsschritte mit Checkboxen
 
-Spec 001 beschreibt das MVP. Die zweite Etappe, das Redesign der Web-UI mit Dark Mode, französischer Oberfläche und Handy-Layout, steht in [`specs/002-redesign/`](specs/002-redesign/spec.md), samt drei Designentwürfen, aus denen Variante A gewählt wurde. Umgesetzt sind ausserdem [`specs/003-person-und-zeitraum/`](specs/003-person-und-zeitraum/spec.md) (Person und Zeitraum aus der Frage, Filter «Person», Hinweis ausserhalb des Datenbestands) und [`specs/004-mcp-server/`](specs/004-mcp-server/spec.md) (MCP-Server für Agenten). In Arbeit ist [`specs/005-daten-ab-2019-und-themen/`](specs/005-daten-ab-2019-und-themen/spec.md): Daten ab der Wintersession 2019 und eine Liste der Themen, wenn eine Frage eine Person, aber kein Thema nennt.
+Spec 001 beschreibt das MVP. Die zweite Etappe, das Redesign der Web-UI mit Dark Mode, französischer Oberfläche und Handy-Layout, steht in [`specs/002-redesign/`](specs/002-redesign/spec.md), samt drei Designentwürfen, aus denen Variante A gewählt wurde. Umgesetzt sind ausserdem [`specs/003-person-und-zeitraum/`](specs/003-person-und-zeitraum/spec.md) (Person und Zeitraum aus der Frage, Filter «Person», Hinweis ausserhalb des Datenbestands) und [`specs/004-mcp-server/`](specs/004-mcp-server/spec.md) (MCP-Server für Agenten). Ebenso [`specs/005-daten-ab-2019-und-themen/`](specs/005-daten-ab-2019-und-themen/spec.md): Daten ab der Wintersession 2019 und eine Liste der Themen, wenn eine Frage eine Person, aber kein Thema nennt.
 
 Der Ablauf pro Task:
 
