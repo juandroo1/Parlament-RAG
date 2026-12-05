@@ -6,7 +6,7 @@ allein stehende Jahreszahl sie braucht («Funiciello 2022»).
 """
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 from parlrag.query.catalog import Catalog
@@ -25,6 +25,8 @@ class Detection:
     speaker: Speaker | None = None
     speaker_candidates: tuple[Speaker, ...] = ()
     title_mention: bool = False  # ein Name als Teil eines Geschäftstitels («Initiative X»)
+    # Wortindizes [start, end) der erkannten Namen; für die Erkennung «ohne Thema» (Spec 005)
+    person_spans: tuple[tuple[int, int], ...] = field(default=())
 
     @property
     def empty(self) -> bool:
@@ -51,4 +53,5 @@ def detect(question: str, catalog: Catalog, today: dt.date) -> Detection:
         speaker=person.speaker,
         speaker_candidates=person.candidates,
         title_mention=person.title,
+        person_spans=person.spans,
     )

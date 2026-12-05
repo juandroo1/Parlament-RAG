@@ -12,7 +12,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -43,6 +43,7 @@ class Resolution:
     speaker_candidates: tuple[Speaker, ...] = ()
     coverage: Coverage | None = None
     out_of_range: bool = False
+    detection: Detection = field(default_factory=Detection)  # für «ohne Thema» (Spec 005)
 
     @property
     def speaker_detected(self) -> bool:
@@ -95,6 +96,7 @@ def resolve(
         speaker_candidates=candidates,
         coverage=coverage,
         out_of_range=outside,
+        detection=found,
     )
 
 
