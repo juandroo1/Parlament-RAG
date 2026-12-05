@@ -181,6 +181,55 @@ export function periodLabel(
   return "";
 }
 
+/** «Funiciello Tamara» → «Tamara Funiciello»: das letzte Wort ist der Vorname, wie im Backend
+ * (Spec 005, Erkennung aus Spec 003). */
+export function displayName(name: string): string {
+  const words = name.trim().split(/\s+/);
+  if (words.length < 2) return name;
+  return [words[words.length - 1], ...words.slice(0, -1)].join(" ");
+}
+
+/** Zeitraum für einen Satz: «2025», «im März 2022», «vom … bis …», «seit …» bzw. französisch;
+ * leer ohne Zeitraum (Spec 005, Einleitung der Themenliste). */
+export function periodPhrase(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  t: Messages = de,
+): string {
+  const phrases = t.topics.period;
+  const day = (iso: string) => longDate(iso, t.locale);
+  if (from && to) {
+    if (
+      from.slice(0, 4) === to.slice(0, 4) &&
+      from.endsWith("-01-01") &&
+      to.endsWith("-12-31")
+    )
+      return phrases.year(from.slice(0, 4));
+    if (
+      from.slice(0, 7) === to.slice(0, 7) &&
+      from.endsWith("-01") &&
+      lastDayOfMonth(to)
+    ) {
+      const month = new Intl.DateTimeFormat(t.locale, {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(utc(from));
+      return phrases.month(month);
+    }
+    return phrases.range(day(from), day(to));
+  }
+  if (from) return phrases.since(day(from));
+  if (to) return phrases.until(day(to));
+  return "";
+}
+
+/** Erstes bis letztes Datum eines Themas, kurz («12.06.2025–11.09.2025»). */
+export function dateSpan(first: string, last: string, t: Messages = de) {
+  const short = (iso: string) => formatDate(iso, t.locale);
+  return first === last ? short(first) : `${short(first)}–${short(last)}`;
+}
+
 /** «Funiciello Tamara (S, BE)» bzw. «Rösti Albert (Bundesrat)». */
 export function speakerLabel(speaker: Speaker, t: Messages = de): string {
   if (speaker.federal_council)

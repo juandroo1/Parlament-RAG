@@ -68,6 +68,25 @@ export interface Usage {
   latency_ms: number;
 }
 
+/** Thema einer Person: Geschäft mit ihren Voten im Zeitraum (Spec 005, AK-25.1). */
+export interface Topic {
+  business_number: string;
+  /** Titel in der Sprache der Frage. */
+  title: string;
+  councils: string[];
+  first_date: string;
+  last_date: string;
+  votes: number;
+  /** Link auf das neueste Votum. */
+  url: string;
+}
+
+/** Zeitraum aller Voten einer Person, wenn sie im gefragten Zeitraum nicht sprach (AK-25.6). */
+export interface SpeakerSpan {
+  first: string;
+  last: string;
+}
+
 export interface AskResponse {
   answer: string;
   insufficient_context: boolean;
@@ -79,6 +98,12 @@ export interface AskResponse {
   coverage?: Coverage | null;
   speaker_candidates?: Speaker[];
   retried_without?: string[];
+  // Seit Spec 005: Frage mit Person, aber ohne Thema; optional wie oben.
+  answer_type?: "answer" | "topics";
+  topics?: Topic[];
+  total_topics?: number;
+  total_votes?: number;
+  speaker_span?: SpeakerSpan | null;
 }
 
 export interface AskRequest {

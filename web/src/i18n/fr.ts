@@ -6,6 +6,10 @@ import type { Messages } from "./de";
 
 const NBSP = " ";
 
+/** «de» vor einem Namen, elidiert vor Vokal: «d’Alain Berset», «de Tamara Funiciello». */
+const of = (name: string) =>
+  /^[aeiouyàâäéèêëîïôöùûü]/i.test(name) ? `d’${name}` : `de ${name}`;
+
 export const fr: Messages = {
   locale: "fr-CH",
   pageTitle: "Frag das Parlament",
@@ -91,14 +95,54 @@ export const fr: Messages = {
   },
   detected: {
     label: `Recherche limitée à${NBSP}:`,
-    speaker: (name) => `Interventions de ${name}`,
+    speaker: (name) => `Interventions ${of(name)}`,
     since: (date) => `depuis le ${date}`,
     until: (date) => `jusqu’au ${date}`,
     remove: (label) =>
       `Retirer le filtre «${NBSP}${label}${NBSP}» et relancer la recherche`,
     candidates: `Vouliez-vous dire${NBSP}?`,
     candidatesHint: `Le nom correspond à plusieurs personnes${NBSP}; la recherche a été faite sans filtre de personne.`,
-    choose: (label) => `Consulter uniquement les interventions de ${label}`,
+    choose: (label) => `Consulter uniquement les interventions ${of(label)}`,
+  },
+  topics: {
+    title: "Sujets",
+    badge: "Tiré de la base de données, sans IA",
+    intro: (name, period) =>
+      period
+        ? `${name} a pris la parole ${period} sur ces sujets${NBSP}:`
+        : `${name} a pris la parole sur ces sujets${NBSP}:`,
+    count: (shown, total, votes) => {
+      const interventions =
+        votes === 1 ? "1 intervention" : `${votes} interventions`;
+      if (shown < total)
+        return `${shown} sujets sur ${total} (${interventions}), les plus fréquents d’abord.`;
+      return total === 1
+        ? `1 sujet, ${interventions}.`
+        : `${total} sujets, ${interventions}.`;
+    },
+    votes: (count) =>
+      count === 1 ? "1 intervention" : `${count} interventions`,
+    hint: "Choisissez un sujet pour consulter les interventions correspondantes.",
+    question: (name, title) =>
+      `Qu’a dit ${name} sur «${NBSP}${title}${NBSP}»${NBSP}?`,
+    latest: "Dernière intervention sur parlament.ch",
+    asked: `Question posée${NBSP}:`,
+    back: "Retour aux sujets",
+    noneTitle: "Aucune intervention pendant cette période",
+    none: (name, period) =>
+      period
+        ? `${name} n’a pas pris la parole ${period}.`
+        : `${name} n’a pas pris la parole.`,
+    span: (name, first, last) =>
+      `Les interventions ${of(name)} dans le corpus vont du ${first} au ${last}.`,
+    never: (name) => `Le corpus ne contient aucune intervention ${of(name)}.`,
+    period: {
+      year: (year) => `en ${year}`,
+      month: (month) => `en ${month}`,
+      range: (from, to) => `du ${from} au ${to}`,
+      since: (date) => `depuis le ${date}`,
+      until: (date) => `jusqu’au ${date}`,
+    },
   },
   source: {
     label: "Source",

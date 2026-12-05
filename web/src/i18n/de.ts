@@ -99,6 +99,43 @@ export const de = {
       "Der Name passt auf mehrere Personen; gesucht wurde ohne Personenfilter.",
     choose: (label: string) => `Nur Voten von ${label} durchsuchen`,
   },
+  // Themen einer Person bei einer Frage ohne Thema (Spec 005, AK-25.4, AK-25.6)
+  topics: {
+    title: "Themen",
+    badge: "Aus der Datenbank, ohne KI",
+    intro: (name: string, period: string) =>
+      period
+        ? `${name} sprach ${period} zu diesen Themen:`
+        : `${name} sprach zu diesen Themen:`,
+    count: (shown: number, total: number, votes: number) => {
+      const voten = votes === 1 ? "1 Votum" : `${votes} Voten`;
+      if (shown < total)
+        return `${shown} von ${total} Themen (${voten}), die häufigsten zuerst.`;
+      return total === 1 ? `1 Thema, ${voten}.` : `${total} Themen, ${voten}.`;
+    },
+    votes: (count: number) => (count === 1 ? "1 Votum" : `${count} Voten`),
+    hint: "Wählen Sie ein Thema, um die Voten dazu zu durchsuchen.",
+    question: (name: string, title: string) =>
+      `Was sagte ${name} zu «${title}»?`,
+    latest: "Neuestes Votum auf parlament.ch",
+    asked: "Gefragt:",
+    back: "Zurück zu den Themen",
+    noneTitle: "Keine Voten in diesem Zeitraum",
+    none: (name: string, period: string) =>
+      period
+        ? `${name} hat ${period} nicht gesprochen.`
+        : `${name} hat nicht gesprochen.`,
+    span: (name: string, first: string, last: string) =>
+      `Die Voten von ${name} im Korpus reichen vom ${first} bis ${last}.`,
+    never: (name: string) => `Im Korpus gibt es keine Voten von ${name}.`,
+    period: {
+      year: (year: string) => year,
+      month: (month: string) => `im ${month}`,
+      range: (from: string, to: string) => `vom ${from} bis ${to}`,
+      since: (date: string) => `seit ${date}`,
+      until: (date: string) => `bis ${date}`,
+    },
+  },
   source: {
     label: "Quelle",
     federalCouncil: "Bundesrat",
