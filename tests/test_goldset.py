@@ -52,6 +52,28 @@ def test_valid_item() -> None:
             "wertend ist beantwortbar",
         ),
         ({"tags": ["ausserhalb"]}, "ausserhalb ist unbeantwortbar"),
+        ({"expected_topics": ["24.001"]}, "Themen nur bei ohne-thema"),
+        ({"tags": ["ohne-thema"]}, "ohne-thema ohne Quellen"),
+        (
+            {"expected_source_ids": [], "tags": ["ohne-thema"], "expected_topics": ["24.1"]},
+            "Format der Geschäftsnummer",
+        ),
+        (
+            {
+                "expected_source_ids": [],
+                "tags": ["ohne-thema"],
+                "expected_topics": ["24.001", "24.001"],
+            },
+            "Thema doppelt",
+        ),
+        (
+            {
+                "answerable": False,
+                "expected_source_ids": [],
+                "tags": ["unanswerable", "ohne-thema"],
+            },
+            "ohne-thema ist beantwortbar",
+        ),
         (
             {
                 "answerable": False,
@@ -109,6 +131,8 @@ def golden() -> list[GoldenItem]:
 
 
 def _category(item: GoldenItem) -> str:
+    if item.has("ohne-thema"):
+        return "ohne Thema"
     if item.has("unanswerable"):
         return "unbeantwortbar"
     if item.has("wertend"):
@@ -118,13 +142,15 @@ def _category(item: GoldenItem) -> str:
 
 def test_golden_composition(golden: list[GoldenItem]) -> None:
     """Goldset v4: Endstand MVP (Spec 001, Abschnitt 6), q66 bis q80 aus Spec 003 (Task 8.1) und
-    q81 bis q94 aus Spec 005 (Task 10.3); q31 und q77 bis q79 sind seit Korpus v2 beantwortbar."""
-    assert [item.id for item in golden] == [f"q{n:02d}" for n in range(1, 95)]
+    q81 bis q94 aus Spec 005 (Task 10.3); q31 und q77 bis q79 sind seit Korpus v2 beantwortbar.
+    Dazu q95 bis q101 ohne Thema (Task 10.4)."""
+    assert [item.id for item in golden] == [f"q{n:02d}" for n in range(1, 102)]
     assert Counter(_category(item) for item in golden) == {
         "beantwortbar de": 57,
         "beantwortbar fr": 19,
         "unbeantwortbar": 13,
         "wertend": 5,
+        "ohne Thema": 7,
     }
     crosslingual = [item for item in golden if item.has("crosslingual")]
     assert len(crosslingual) >= 10
@@ -154,6 +180,18 @@ def test_legislature_51_subset(golden: list[GoldenItem]) -> None:
     assert {item.language for item in subset} == {"de", "fr"}
     assert any(item.has("crosslingual") for item in subset)
     assert not any(item.has("smoke") or item.has("teilkorpus") for item in subset)
+
+
+def test_topic_subset(golden: list[GoldenItem]) -> None:
+    """Spec 005, plan.md Abschnitt 3: mindestens 6 Fragen ohne Thema, Deutsch und Französisch,
+    mit und ohne Zeitraum, eine mit einer Person ohne Voten im Zeitraum; nicht im Retrieval."""
+    subset = [item for item in golden if item.has("ohne-thema")]
+    assert len(subset) >= 6
+    assert {item.language for item in subset} == {"de", "fr"}
+    assert all(item.answerable and not item.expected_source_ids for item in subset)
+    assert all(not item.retrieval for item in subset)
+    assert sum(not item.expected_topics for item in subset) == 1  # keine Voten im Zeitraum
+    assert not any(item.has("smoke") for item in subset)
 
 
 def test_smoke_suite_covers_all_categories(golden: list[GoldenItem]) -> None:

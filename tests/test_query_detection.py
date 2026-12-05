@@ -342,6 +342,14 @@ GOLDEN_EXPECTED: dict[str, dict[str, object]] = {
     "q92": {Z: (D(2021, 3, 1), D(2021, 3, 31))},
     "q93": {Z: (D(2019, 12, 1), D(2019, 12, 31))},  # erster Monat des Korpus
     "q94": {Z: (D(2023, 1, 1), D(2023, 12, 31))},
+    # ohne Thema (Spec 005, Task 10.4)
+    "q95": {P: "Funiciello Tamara", Z: (D(2025, 1, 1), D(2025, 12, 31))},
+    "q96": {P: "Rösti Albert", Z: (D(2025, 9, 8), D(2025, 9, 26))},
+    "q97": {P: "Amaudruz Céline", Z: (D(2024, 1, 1), D(2024, 12, 31))},
+    "q98": {P: "Maurer Ueli"},
+    "q99": {P: "Sommaruga Simonetta", Z: (D(2021, 1, 1), D(2021, 12, 31))},
+    "q100": {P: "Berset Alain", Z: (D(2025, 1, 1), D(2025, 12, 31))},
+    "q101": {P: "Keller-Sutter Karin", Z: (D(2022, 3, 1), D(2022, 3, 31))},
 }
 
 GOLDEN = load_golden(REPO_ROOT / "evals/datasets/golden.jsonl")

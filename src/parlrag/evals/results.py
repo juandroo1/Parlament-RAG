@@ -43,6 +43,8 @@ METRIC_LABELS = {
     "false_refusal_rate": "Falsche Ablehnungen",
     "neutrality": "Neutralität (wertend)",
     "language_accuracy": "Antwortsprache",
+    "topic_list_rate": "Themenliste ohne LLM (ohne Thema)",
+    "topic_recall": "Erwartete Themen in der Liste",
     "answer_p50_ms": "Antwortzeit p50",
     "answer_p95_ms": "Antwortzeit p95",
     "answer_cost_usd": "Kosten Antwort pro Frage",
@@ -276,6 +278,8 @@ REASON_LABELS = {
 
 
 def _kind(answer: AnswerResult) -> str:
+    if "ohne-thema" in answer.tags:
+        return "ohne Thema"
     if not answer.answerable:
         return "unbeantwortbar"
     return "wertend" if "wertend" in answer.tags else answer.language
@@ -284,6 +288,8 @@ def _kind(answer: AnswerResult) -> str:
 def _outcome(answer: AnswerResult) -> str:
     if answer.error:
         return "Fehler: " + answer.error[:60]
+    if answer.answer_type == "topics":
+        return f"Themenliste ({len(answer.topics)} Themen)"
     if answer.refused:
         return f"abgelehnt ({REASON_LABELS.get(answer.insufficient_reason or '', '?')})"
     if answer.judge_error:
@@ -332,7 +338,9 @@ def answer_summary(run: EvalRun) -> str:
     config = run.answer_config or {}
     line = (
         f"{counts.get('questions', 0)} Fragen: {counts.get('answered', 0)} beantwortet, "
-        f"{counts.get('refused', 0)} abgelehnt, {counts.get('errors', 0)} Fehler; "
+        f"{counts.get('refused', 0)} abgelehnt, {counts.get('errors', 0)} Fehler"
+        + (f", {counts['topic_lists']} Themenlisten ohne LLM" if counts.get("topic_lists") else "")
+        + "; "
         f"{counts.get('judged', 0)} vom Judge bewertet. Antworten: {config.get('answer_model')} "
         f"(`{config.get('answer_effort')}`), Judge: {config.get('judge_model')} "
         f"(`{config.get('judge_effort')}`), Backend `{config.get('llm_backend')}`."
@@ -369,13 +377,17 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
 
 def render_markdown(run: EvalRun, previous: EvalRun | None) -> str:
     measured = len(run.questions)
+    topic_questions = run.questions_total - measured - run.skipped_unanswerable
+    skipped = f"{run.skipped_unanswerable} unbeantwortbare" + (
+        f" und {topic_questions} ohne Thema" if topic_questions > 0 else ""
+    )
     lines = [
         f"# Eval-Lauf {run.created_at:%Y-%m-%d %H:%M} · {run_title(run)}",
         "",
         f"- Commit: `{run.git_sha[:7]}`"
         + (" (mit ungecommitteten Änderungen)" if run.git_dirty else ""),
         f"- Goldset: `{run.golden}`, {run.questions_total} Fragen, davon {measured} gemessen"
-        f" ({run.skipped_unanswerable} unbeantwortbare übersprungen)",
+        f" ({skipped} übersprungen)",
         "- Vergleich: "
         + (
             f"`{run.previous}` (Commit `{previous.git_sha[:7]}`)"

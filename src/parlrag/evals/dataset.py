@@ -2,6 +2,11 @@
 
 Eine Zeile pro Frage. Erwartete Quellen sind Dokumente im Format `<source_type>:<source_id>`
 (ein Votum oder ein Geschäftstext), nie Chunks. Fragen und Quellen bestimmt ein Mensch.
+
+Fragen ohne Thema (`ohne-thema`, Spec 005) erwarten statt Quellen eine Themenliste: Sie sind
+beantwortbar, haben keine erwarteten Quellen und nennen in `expected_topics` die
+Geschäftsnummern, die in der Liste stehen müssen (leer, wenn die Person im Zeitraum nicht
+gesprochen hat).
 """
 
 import json
@@ -20,7 +25,8 @@ DEFAULT_GOLDEN_PATH = Path("evals/datasets/golden.jsonl")
 # Bewertung (AK-7.1); teilkorpus: Quellen in der Herbstsession 2026; smoke: Smoke-Suite;
 # person-zeit: Frage nennt eine Person und/oder einen Zeitraum (Spec 003, US-19);
 # ausserhalb: Zeitraum liegt ausserhalb des Datenbestands (AK-16.1), immer unbeantwortbar;
-# legislatur-51: beantwortbare Frage zu 2019 bis 2023 (Spec 005, AK-24.2).
+# legislatur-51: beantwortbare Frage zu 2019 bis 2023 (Spec 005, AK-24.2);
+# ohne-thema: Frage mit Person, aber ohne Thema; erwartet ist die Themenliste (Spec 005, US-25).
 Tag = Literal[
     "fr",
     "crosslingual",
@@ -32,9 +38,11 @@ Tag = Literal[
     "person-zeit",
     "ausserhalb",
     "legislatur-51",
+    "ohne-thema",
 ]
 
 SourceId = Annotated[str, Field(pattern=r"^(transcript|business):[0-9]+$")]
+BusinessNumber = Annotated[str, Field(pattern=r"^[0-9]{2}\.[0-9]{3,4}$")]
 
 
 class GoldenSetError(ValueError):
@@ -53,6 +61,7 @@ class GoldenItem(BaseModel):
     expected_source_ids: tuple[SourceId, ...]
     answerable: bool
     tags: tuple[Tag, ...] = ()
+    expected_topics: tuple[BusinessNumber, ...] = ()
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -64,8 +73,15 @@ class GoldenItem(BaseModel):
             problems.append("Quelle doppelt")
         if self.answerable == self.has("unanswerable"):
             problems.append("`answerable` passt nicht zum Tag `unanswerable`")
-        if self.answerable != bool(self.expected_source_ids):
+        if self.has("ohne-thema"):
+            if not self.answerable or self.expected_source_ids:
+                problems.append("`ohne-thema`: beantwortbar, ohne Quellen (Themenliste)")
+        elif self.answerable != bool(self.expected_source_ids):
             problems.append("beantwortbare Fragen brauchen Quellen, unbeantwortbare keine")
+        if self.expected_topics and not self.has("ohne-thema"):
+            problems.append("`expected_topics` nur bei `ohne-thema`")
+        if len(set(self.expected_topics)) != len(self.expected_topics):
+            problems.append("Thema doppelt")
         if self.has("ausserhalb") and self.answerable:
             problems.append("`ausserhalb` gilt nur für unbeantwortbare Fragen")
         if self.has("legislatur-51") and not self.answerable:
@@ -84,6 +100,11 @@ class GoldenItem(BaseModel):
 
     def has(self, tag: Tag) -> bool:
         return tag in self.tags
+
+    @property
+    def retrieval(self) -> bool:
+        """Zählt zum Retrieval-Eval: beantwortbar mit erwarteten Quellen (nicht `ohne-thema`)."""
+        return self.answerable and not self.has("ohne-thema")
 
 
 def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> list[GoldenItem]:
